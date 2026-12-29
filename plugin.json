@@ -1,0 +1,14 @@
+{
+    "id": "musicRoom",
+    "name": "Music Room",
+    "description": "Replaces the wallpaper with an illustrated listening room while music plays, lit by the album cover",
+    "version": "0.1.0",
+    "author": "seb-06",
+    "icon": "album",
+    "type": "daemon",
+    "capabilities": ["wallpaper", "daemon", "ipc"],
+    "component": "./MusicRoom.qml",
+    "settings": "./MusicRoomSettings.qml",
+    "requires_dms": ">=2.0.0",
+    "permissions": ["settings_read", "settings_write"]
+}
