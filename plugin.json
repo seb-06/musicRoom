@@ -2,7 +2,7 @@
     "id": "musicRoom",
     "name": "Music Room",
     "description": "Replaces the wallpaper with an illustrated listening room while music plays, lit by the album cover",
-    "version": "1.0.0",
+    "version": "1.0.0-beta.1",
     "author": "seb-06",
     "icon": "album",
     "type": "daemon",
