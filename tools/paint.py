@@ -1,6 +1,7 @@
 """Paints every layer into assets/ and writes the geometry the shaders share.
 usage: paint.py [layer ...]"""
 import json
+import math
 import sys
 from multiprocessing import Pool
 from pathlib import Path
@@ -46,17 +47,26 @@ def mat(h):
     return 'mat3(' + ', '.join(f'{v:.9g}' for v in h.T.flatten()) + ')'
 
 
+def around(quads, more):
+    xs, ys = zip(*(P(*p) for q in quads for p in q))
+    x, y = math.floor(min(xs)) - more, math.floor(min(ys)) - more
+    return [x, y, math.ceil(max(xs)) + more - x, math.ceil(max(ys)) + more - y]
+
+
 def geometry():
     unit = [(0, 0), (1, 0), (1, 1), (0, 1)]
     plane = lambda quad: mat(homography([P(*p) for p in quad], unit))
     sx, sy, sz = room.SPINDLE
-    around = [(-10, -10), (10, -10), (10, 10), (-10, 10)]
+    ring = [(-10, -10), (10, -10), (10, 10), (-10, 10)]
     vec = lambda v: f'vec{len(v)}(' + ', '.join(f'{x:.9g}' for x in v) + ')'
     crate = room.crate_records()
+    pairs = lambda tones: f'vec2[{len(tones)}](' + ', '.join(vec(t) for t in tones) + ')'
     lines = [
         f'const mat3 SLEEVES[3] = mat3[3]({", ".join(plane(q) for q in room.SLEEVES)});',
         f'const mat3 CRATE[{len(crate)}] = mat3[{len(crate)}]({", ".join(plane(q) for q in crate)});',
-        f'const mat3 RECORD = {mat(homography([P(sx + x, sy, sz + z) for x, z in around], around))};',
+        f'const vec2 PLAIN[3] = {pairs(room.PLAIN)};',
+        f'const vec2 TONES[{len(crate)}] = {pairs(room.TONES)};',
+        f'const mat3 RECORD = {mat(homography([P(sx + x, sy, sz + z) for x, z in ring], ring))};',
         f'const float RADIUS = {room.RADIUS};',
         f'const vec2 MUG = {vec(room.MUG)};',
         f'const vec2 BEACON = {vec(views.BEACON)};',
@@ -81,6 +91,6 @@ if __name__ == '__main__':
     rects = json.loads(known.read_text().split('=', 1)[1])['layers'] if known.exists() and sys.argv[1:] else {}
     with Pool() as pool:
         rects |= dict(pool.imap_unordered(paint, names))
-    known.write_text('.pragma library\nvar data = ' + json.dumps({'layers': dict(sorted(rects.items())), 'pets': pets.facts(), 'controls': room.controls(), 'booksHigh': round(P(54.5, 0, 16)[1] - P(54.5, 4.7, 16)[1], 1)}, separators=(',', ':')) + '\n')
+    known.write_text('.pragma library\nvar data = ' + json.dumps({'layers': dict(sorted(rects.items())), 'pets': pets.facts(), 'controls': room.controls(), 'plain': {'standing': room.PLAIN, 'boxed': room.TONES}, 'jackets': {'standing': around(room.SLEEVES, 26), 'boxed': around(room.crate_records(), 16)}, 'booksHigh': round(P(54.5, 0, 16)[1] - P(54.5, 4.7, 16)[1], 1)}, separators=(',', ':')) + '\n')
     geometry()
     print(len(names), 'layers')

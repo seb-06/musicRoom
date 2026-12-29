@@ -84,15 +84,15 @@ Page {
         title: "Experimental"
         span: 2
         Toggle {
-            path: "covers.paper"
-            label: "Paper sleeves"
-            note: "Prints the covers on cardboard, so they look like part of the room"
+            path: "covers.drawn"
+            label: "Drawn covers"
+            note: "Covers become album jackets painted for this room, with an edge, an opening and shadows"
         }
         Slide {
             path: "covers.wear"
             label: "Wear"
             step: 0.05
-            usable: Hub.value("covers.paper") ?? false
+            usable: Hub.value("covers.drawn") ?? false
             show: v => v === 0 ? "brand new" : v < 0.35 ? "well kept" : v < 0.7 ? "often played" : "from the flea market"
         }
     }

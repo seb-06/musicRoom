@@ -97,3 +97,10 @@ function sample(ramp, t) {
     const a = ramp[i], b = ramp[i + 1];
     return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, 1);
 }
+
+function tone(palette, t, warm) {
+    const x = Math.min(0.9999, Math.max(0, t)) * 4, i = Math.floor(x);
+    const at = ramp => ["r", "g", "b"].map(k => ramp[i][k] + (ramp[i + 1][k] - ramp[i][k]) * (x - i));
+    const cool = at(palette.ambient), lit = at(palette.glow);
+    return Qt.rgba(...cool.map((v, k) => v + (lit[k] - v) * warm), 1);
+}

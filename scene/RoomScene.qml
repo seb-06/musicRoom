@@ -185,23 +185,60 @@ Item {
 
     readonly property var layers: ["view-" + view, "window-" + inRoom.window, "table", inRoom.lamps === "none" ? "" : "lamps-" + inRoom.lamps,
         settings.covers.sleeves === "none" ? "sleeves-one" : "sleeves-three", onDesk.plant ? "plant" : "", "turntable-" + deck.finish,
-        books ? "books" : "", crate ? "crate" : ""]
+        books ? "books" : "", crate ? "crate-back" : "", crate ? "crate" : ""]
+
+    readonly property bool drawn: settings.covers.drawn ?? false
+    readonly property int standing: settings.covers.sleeves === "none" ? 1 : 3
+    function bare(tones) {
+        return "plain:" + tones.map(t => String(Palette.tone(palette, t[0], t[1]))).join(":");
+    }
 
     component Baked: ShaderEffectSource {
         visible: false
         textureSize: Qt.size(Math.ceil(1920 * root.unit * root.density), Math.ceil(1080 * root.unit * root.density))
     }
 
+    component Sleeves: Jackets {
+        z: crate ? 8.5 : 4.5
+        visible: !crate || root.crate
+        covers: coverBake
+        plant: greenery
+        finished: root.drawn
+        shaded: root.onDesk.plant
+        grid: 1 / (root.unit * root.density)
+        count: crate ? 8 : root.standing
+    }
+
+    Image {
+        id: greenery
+        visible: false
+        asynchronous: true
+        source: Qt.resolvedUrl("../assets/plant.png")
+    }
     Stack {
         id: pictures
         visible: false
         names: root.layers
+        Sleeves {
+            light: scene
+        }
+        Sleeves {
+            crate: true
+            light: scene
+        }
     }
     Stack {
         id: masks
         visible: false
         names: root.layers
         suffix: "-mask"
+        Sleeves {
+            mask: true
+        }
+        Sleeves {
+            crate: true
+            mask: true
+        }
     }
     Baked {
         id: pictureBake
@@ -271,8 +308,16 @@ Item {
         urls: {
             const behind = root.settings.covers.sleeves === "history" ? root.history : [];
             const crated = root.crate ? root.crateArt : [];
-            return [root.artUrl, behind[0] ?? "", behind[1] ?? "", ""].concat(crated.slice(0, 8));
+            const seen = [root.artUrl, behind[0] ?? "", behind[1] ?? "", root.drawn ? root.artUrl : ""].concat(Array.from({
+                length: 8
+            }, (_, i) => crated[i] ?? ""));
+            if (!root.drawn)
+                return seen;
+            const plain = Painted.data.plain;
+            return seen.map((url, i) => url !== "" || i === 3 ? url : i === 0 ? root.bare([[0.50, 0], [0.50, 0.9]]) : i < root.standing ? root.bare([plain.standing[i], plain.standing[i]]) : i > 3 && root.crate ? root.bare([plain.boxed[i - 4], plain.boxed[i - 4]]) : "");
         }
+        drawn: root.drawn
+        wear: root.settings.covers.wear ?? 0
     }
     ShaderEffectSource {
         id: coverBake
@@ -319,15 +364,12 @@ Item {
         property real flash: 0
         property real petals: 0
         property real beacon: 0
-        property real sleeves: root.settings.covers.sleeves === "none" ? 1 : 3
-        property real crate: root.crate ? 1 : 0
         property real steam: 0
         property real vinyl: Math.max(0, ["black", "coloured", "marbled", "picture"].indexOf(root.deck.vinyl))
         property real grain: root.settings.colour.grain
         property real breath: sleeper.breath * (root.pet?.swell ?? 0)
         property real quiet: 0
-        property real card: root.settings.covers.paper ? 1 : 0
-        property real wear: root.settings.covers.wear ?? 0
+        property real drawn: root.drawn ? 1 : 0
         property point orb: root.seenWeather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
         property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.stage[2], root.stage[3])

@@ -40,7 +40,7 @@ return {
         pick('crate', 'history', 'plain', 'folder'),
         text('folder', '', 'pictures for the record box'),
         pick('shuffle', 'song', 'never'),
-        flag('paper', false, 'experimental'),
+        flag('drawn', false, 'experimental'),
         number('wear', 0.5, 0, 1),
     },
     { key = 'turntable',

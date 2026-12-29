@@ -17,9 +17,10 @@ Item {
 
     Repeater {
         id: sheets
-        model: 9
+        model: 10
         Layer {
             required property int index
+            z: index
             name: root.names[index] ?? ""
             suffix: root.suffix
         }

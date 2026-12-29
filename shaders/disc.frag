@@ -14,8 +14,10 @@ layout(std140, binding = 0) uniform buf {
 layout(binding = 1) uniform sampler2D cover;
 
 const float RADIUS = 15.2;
+const float drawn = 0.0;
 #include "ramps.glsl"
 #include "noise.glsl"
+#include "print.glsl"
 
 vec4 art(vec2 uv, float lod) { return textureLod(cover, uv, lod); }
 

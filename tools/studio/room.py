@@ -144,16 +144,6 @@ PLAIN = ((.30, .10), (.46, .40), (.30, .05))
 def sleeves(count):
     fl, fr = SLEEVES[0][3], SLEEVES[count - 1][2]
     fill(P3([(fl[0] - 1, 0, fl[2] - 7), (SLEEVES[0][2][0] + 7, 0, SLEEVES[0][2][2] - 8), (fr[0] + 7, 0, fr[2] - 4), (fr[0] + 5, 0, fr[2] + 1), fl]), wood(.05) + (.45,))
-    for i in reversed(range(count)):
-        (tone, warm), (a, b, c, d) = PLAIN[i], (P(*p) for p in SLEEVES[i])
-        if i < count - 1:
-            with clip(poly([P(*p) for p in SLEEVES[i + 1]])):
-                for k in range(14):
-                    g = 2 + k * 2.2
-                    darken(poly([(a[0] - 40, a[1] - g * .5), (b[0] + g, b[1] - g * .4), (c[0] + g, c[1]), (d[0] - 40, d[1])]), .045)
-        fill(poly([a, b, c, d]), (tone, warm, 0), mark=COVER)
-        stroke(line(a, b), (min(1, tone + .34), warm, 0), 1.6)
-        stroke(line(b, c), (max(0, tone - .16), 0, .2), 2.4)
 
 
 # turntable
@@ -409,21 +399,19 @@ def crate_records():
     return out
 
 
+TONES = ((.40, .06), (.62, .55), (.30, .02), (.70, .14), (.46, .50), (.24, 0), (.54, .10), (.36, .42))
+
+
+def crate_back():
+    x0, x1, z0, z1 = CRATE
+    shadow([(x0 - 3, 0, z0 - 3), (x1 + 3, 0, z0 - 3), (x1 + 1, 0, z1), (x0, 0, z1)], .55, 5)
+    fill(P3([(x0, 0, z1), (x1, 0, z1), (x1, 9, z1), (x0, 9, z1)]), wood(.16))
+    fill(P3([(x0, 0, z0), (x1, 0, z0), (x1, 9, z1), (x0, 9, z1)]), wood(.05))
+
+
 def crate():
     r = rng(22)
     x0, x1, z0, z1 = CRATE
-    deep = 9.0
-    shadow([(x0 - 3, 0, z0 - 3), (x1 + 3, 0, z0 - 3), (x1 + 1, 0, z1), (x0, 0, z1)], .55, 5)
-    fill(P3([(x0, 0, z1), (x1, 0, z1), (x1, deep, z1), (x0, deep, z1)]), wood(.16))
-    fill(P3([(x0, 0, z0), (x1, 0, z0), (x1, deep, z1), (x0, deep, z1)]), wood(.05))
-    tones = ((.40, .06), (.62, .55), (.30, .02), (.70, .14), (.46, .50), (.24, 0), (.54, .10), (.36, .42))
-    for i, q in reversed(list(enumerate(crate_records()))):
-        (tone, warm), pts = tones[i], [P(*p) for p in q]
-        a, b, c, d = pts
-        h = 44 if i else 170
-        fill(poly(pts), lin(0, a[1], 0, a[1] + h, (0, (tone, warm, 0)), (.35, (tone, warm, .05 if i else 0)), (1, (tone, warm, .78 if i else .30))), mark=COVER)
-        stroke(line(a, b), (min(1, tone + .34), warm * .8, .1), 1.8)
-        stroke(line(b, c), (max(.03, tone - .2), 0, .2), 1.6)
     for k in range(2):
         y0, y1 = k * 4.7 + .2, k * 4.7 + 4.3
         fill(P3([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)]), lin(*P(x1, y0, z0), *P(x1, y0, z1), (0, wood(.44, .24)), (1, wood(.34, .16))))
@@ -447,5 +435,5 @@ LAYERS = {
     'sleeves-one': lambda: sleeves(1), 'sleeves-three': lambda: sleeves(3),
     'plant': plant,
     **{f'turntable-{name}': (lambda n: lambda: turntable(n))(name) for name in FINISH},
-    'books': books, 'mug': mug, 'crate': crate,
+    'books': books, 'mug': mug, 'crate-back': crate_back, 'crate': crate,
 }
