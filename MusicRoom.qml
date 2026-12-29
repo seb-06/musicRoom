@@ -24,7 +24,7 @@ PluginComponent {
     readonly property var player: MprisController.activePlayer
     readonly property bool musical: isMusic(player)
     readonly property bool playing: musical && player.isPlaying
-    readonly property bool showing: !suspended && (playing || (musical && lingerTimer.running))
+    readonly property bool showing: (conf?.behaviour.enabled ?? false) && !suspended && (playing || (musical && lingerTimer.running))
     readonly property real length: MprisController.activePlayerStableLength || player?.length || 0
     property real progress: 0
 

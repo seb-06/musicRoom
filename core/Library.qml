@@ -8,6 +8,7 @@ Item {
     property var settings
     property string song: ""
     property string playing: ""
+    property bool keeper: true
 
     readonly property int keep: 24
     property var recent: []
@@ -65,12 +66,12 @@ Item {
 
     Timer {
         id: store
-        interval: 1200
+        interval: root.keeper ? 1200 : 2400
         onTriggered: {
             if (!root.playing.startsWith("file://"))
                 return;
             history.running = false;
-            history.command = [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep)];
+            history.command = root.keeper ? [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep)] : [root.script, "recent", String(root.keep)];
             history.running = true;
         }
     }

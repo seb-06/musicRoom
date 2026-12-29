@@ -66,6 +66,7 @@ return {
         number('grain', 1, 0, 3),
     },
     { key = 'behaviour',
+        flag('enabled', true),
         number('linger', 20, 0, 900, 'seconds'),
         number('fps', 30, 10, 60),
         flag('freeze', true),
