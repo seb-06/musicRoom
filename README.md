@@ -4,6 +4,8 @@ While music plays, the wallpaper turns into an illustrated listening room: the a
 
 A plugin for [DankMaterialShell](https://danklinux.com) on Hyprland, with its own settings app.
 
+Coded by [Claude](https://claude.com/claude-code), with [seb-06](https://github.com/seb-06) supervising.
+
 ![The room](docs/room.jpg)
 
 ## What it does
