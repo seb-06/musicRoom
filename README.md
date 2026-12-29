@@ -47,7 +47,7 @@ Covers of the last 24 albums are kept in `~/.cache/musicroom/covers`. Pictures f
 
 ## Power
 
-While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. It stops as soon as a window covers the screen. The frame rate is on the Behaviour page.
+While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. The frame rate is on the Behaviour page.
 
 With the hyprglass plugin and `hg.layer("*")`, exclude the full-screen layers. Glass behind them is never visible but costs more than the room itself:
 

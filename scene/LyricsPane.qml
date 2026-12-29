@@ -18,8 +18,43 @@ Item {
     readonly property string family: settings.font
     readonly property bool singing: settings.lyrics && lines.length > 0
     readonly property bool busy: singing || settings.title && title !== ""
-    readonly property int current: Math.max(0, activeIndex)
     readonly property real anchorY: 112
+
+    property bool still: false
+    property bool resting: false
+    property real cursor: -1
+    property real from: -1
+    property real gone: 1
+    readonly property real eased: 1 - Math.pow(1 - gone, 3)
+    readonly property bool gliding: gone < 1
+
+    onActiveIndexChanged: {
+        from = cursor;
+        gone = 0;
+    }
+    onLinesChanged: jump()
+
+    function jump() {
+        from = cursor = activeIndex;
+        gone = 1;
+    }
+
+    function step(dt) {
+        if (!gliding)
+            return;
+        gone = Math.min(1, gone + dt / 0.62);
+        cursor = gliding ? from + (activeIndex - from) * eased : activeIndex;
+    }
+
+    function fade(away) {
+        const stops = [0, 0.34, 1, 0.54, 0.38, 0.22, 0];
+        const at = away + 2, i = Math.floor(at);
+        return at <= 0 || at >= 6 ? 0 : stops[i] + (stops[i + 1] - stops[i]) * (at - i);
+    }
+
+    function mix(a, b, k) {
+        return Qt.rgba(a.r + (b.r - a.r) * k, a.g + (b.g - a.g) * k, a.b + (b.b - a.b) * k, a.a + (b.a - a.a) * k);
+    }
 
     component Ink: Text {
         color: root.ink
@@ -37,7 +72,7 @@ Item {
         width: parent.width
         height: 400
         clip: true
-        opacity: root.singing ? 1 : 0
+        opacity: root.singing && !root.resting ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
                 duration: 600
@@ -49,14 +84,9 @@ Item {
             width: parent.width
             spacing: 18 * root.size
             y: {
-                const item = rows.itemAt(root.current);
-                return root.anchorY - (item ? item.y : 0);
-            }
-            Behavior on y {
-                NumberAnimation {
-                    duration: 620
-                    easing.type: Easing.OutCubic
-                }
+                const at = Math.max(0, root.cursor), low = Math.floor(at);
+                const a = rows.count > low ? rows.itemAt(low) : null, b = rows.count > low + 1 ? rows.itemAt(low + 1) : a;
+                return a ? root.anchorY - a.y - (b.y - a.y) * (at - low) : root.anchorY;
             }
 
             Repeater {
@@ -67,9 +97,8 @@ Item {
                     id: row
                     required property var modelData
                     required property int index
-                    readonly property int offset: index - root.activeIndex
-                    readonly property bool active: offset === 0
-                    readonly property bool near: Math.abs(offset) < 6
+                    readonly property bool active: index === root.activeIndex
+                    readonly property real away: index - root.cursor
                     readonly property var words: {
                         const timed = (modelData.parts ?? []).filter(p => !p.background);
                         const list = [];
@@ -82,23 +111,16 @@ Item {
 
                     width: column.width
                     height: Math.max(line.implicitHeight, 24 * root.size)
-                    readonly property real reaches: {
-                        const now = rows.itemAt(root.current);
-                        return now ? y - now.y + root.anchorY + height : 0;
+                    opacity: {
+                        const seen = root.fade(away);
+                        return seen === 0 ? 0 : seen * (fits(root.from) * (1 - root.eased) + fits(root.activeIndex) * root.eased);
                     }
-                    opacity: active ? 1 : offset < -1 || offset > 3 || reaches > viewport.height ? 0 : offset === -1 ? 0.34 : 0.70 - 0.16 * offset
-                    scale: active ? 1 : 0.80
+                    scale: 1 - 0.2 * Math.min(1, Math.abs(away))
                     transformOrigin: root.settings.align === "centre" ? Item.Center : root.settings.align === "right" ? Item.Right : Item.Left
-                    Behavior on opacity {
-                        NumberAnimation {
-                            duration: 480
-                        }
-                    }
-                    Behavior on scale {
-                        NumberAnimation {
-                            duration: 520
-                            easing.type: Easing.OutCubic
-                        }
+
+                    function fits(at) {
+                        const top = rows.itemAt(Math.min(rows.count - 1, Math.max(0, Math.round(at))));
+                        return top && y - top.y + root.anchorY + height <= viewport.height ? 1 : 0;
                     }
 
                     Ink {
@@ -119,24 +141,14 @@ Item {
                             model: row.active ? row.words : []
                             Ink {
                                 required property var modelData
-                                readonly property bool sung: root.clock >= modelData.t - 0.05
+                                readonly property real sung: Math.min(1, Math.max(0, (root.clock - modelData.t + 0.05) / 0.26))
                                 text: modelData.x
                                 font.pixelSize: 37 * root.size
                                 font.weight: Font.Bold
                                 lineHeight: 1.04
                                 textFormat: Text.PlainText
-                                color: sung ? root.lit : root.ink
-                                opacity: sung ? 1 : 0.62
-                                Behavior on color {
-                                    ColorAnimation {
-                                        duration: 260
-                                    }
-                                }
-                                Behavior on opacity {
-                                    NumberAnimation {
-                                        duration: 260
-                                    }
-                                }
+                                color: root.mix(root.ink, root.lit, sung)
+                                opacity: 0.62 + 0.38 * sung
                             }
                         }
                     }
@@ -153,7 +165,7 @@ Item {
         y: root.singing ? 432 : 170
         Behavior on y {
             NumberAnimation {
-                duration: 700
+                duration: root.still ? 0 : 700
                 easing.type: Easing.InOutCubic
             }
         }
@@ -183,7 +195,7 @@ Item {
             width: Math.min(300, parent.width)
             x: root.settings.align === "centre" ? (parent.width - width) / 2 : root.settings.align === "right" ? parent.width - width : 0
             height: 3
-            visible: root.settings.progress
+            visible: root.settings.progress && !root.resting
             radius: 1.5
             color: Qt.alpha(root.ink, 0.28)
             Rectangle {

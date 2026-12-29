@@ -54,7 +54,7 @@ Page {
         Toggle {
             path: "behaviour.freeze"
             label: "Stand still behind windows"
-            note: "Saves power while a tiled window covers the wallpaper"
+            note: "A tiled window in front hides the lyrics and turns the room into a still picture until the next song"
         }
     }
     Group {

@@ -13,6 +13,8 @@ Item {
     property var crateArt: []
     property bool playing: false
     property bool animate: true
+    property bool resting: false
+    readonly property bool moves: animate && !resting
     property bool instant: false
     property real progress: 0
     property real length: 0
@@ -76,11 +78,86 @@ Item {
     readonly property var palette: Palette.build(artColors, settings.colour.strength)
     readonly property bool ready: pictures.ready && masks.ready && petLayer.ready && earLayer.ready && frontLayer.ready
 
+    property real seenProgress: 0
+    property int seenLine: -1
+    property real seenClock: 0
+    property var seenWeather: ({})
+    property real lastClock: -1
+    property real strike: 9
+    property real calm: 9
+    readonly property var outside: ({
+            rain: weather.rain ?? 0,
+            snow: weather.snow ?? 0,
+            fog: weather.fog ?? 0,
+            cloud: weather.cloud ?? 0.2,
+            night: weather.night ?? 0.5,
+            petals: view === "japan" && !(weather.rain >= 0.1) && !(weather.snow >= 0.1) ? 1 : 0,
+            beacon: view === "coast" ? 1 : 0,
+            steam: onDesk.mug ? 1 : 0,
+            quiet: words.busy ? 1 : 0
+        })
+    readonly property string song: [title, artist, album, view].join("\n")
+    onSongChanged: if (resting)
+        lookOut()
+    onOutsideChanged: if (instant)
+        ease(1)
+    onAnimateChanged: if (moves)
+        catchUp()
+    onRestingChanged: {
+        if (resting) {
+            strike = 9;
+            scene.flash = 0;
+            sleeper.since = 9;
+        } else {
+            catchUp();
+        }
+        tonearm.resting = resting;
+    }
+    Component.onCompleted: catchUp()
+
+    function lookOut() {
+        seenWeather = weather;
+        ease(1);
+    }
+
+    function catchUp() {
+        look(0);
+        words.jump();
+        lookOut();
+    }
+
+    function look(dt) {
+        seenProgress = progress;
+        seenWeather = weather;
+        seenClock = lyricClock !== lastClock ? lyricClock : playing ? seenClock + dt : seenClock;
+        lastClock = lyricClock;
+        seenLine = activeIndex;
+        words.step(dt);
+    }
+
+    function ease(share) {
+        for (const name in outside) {
+            const gap = outside[name] - scene[name];
+            if (gap !== 0)
+                scene[name] = share === 1 || Math.abs(gap) < 0.003 ? outside[name] : scene[name] + gap * share;
+        }
+    }
+
+    function storm(dt) {
+        if (weather.thunder && (calm -= dt) <= 0) {
+            calm = 7 + Math.random() * 16;
+            strike = 0;
+        }
+        strike = Math.min(9, strike + dt);
+        const t = strike, last = Math.max(0, 1 - (t - 0.24) / 0.9);
+        scene.flash = t < 0.07 ? 0.55 * t / 0.07 : t < 0.18 ? 0.55 - 0.40 * (t - 0.07) / 0.11 : t < 0.24 ? 0.15 + 0.30 * (t - 0.18) / 0.06 : 0.45 * last * last;
+    }
+
     property real time: 0
     property real spin: 0
     property real speed: playing ? 1 : 0
     Behavior on speed {
-        enabled: root.animate
+        enabled: root.moves
         NumberAnimation {
             duration: 1600
             easing.type: Easing.InOutQuad
@@ -89,9 +166,9 @@ Item {
 
     Timer {
         property real last: 0
-        interval: root.frameInterval
+        interval: words.gliding ? Math.min(16, root.frameInterval) : root.frameInterval
         repeat: true
-        running: root.animate && root.visible
+        running: root.moves && root.visible
         onRunningChanged: last = 0
         onTriggered: {
             const now = Date.now();
@@ -100,6 +177,9 @@ Item {
             root.time = (root.time + dt) % 3600;
             root.spin = (root.spin + dt * root.speed * root.deck.rpm * Math.PI / 30) % (Math.PI * 2);
             sleeper.advance(dt);
+            root.look(dt);
+            root.ease(1 - Math.exp(-3 * dt));
+            root.storm(dt);
         }
     }
 
@@ -181,7 +261,7 @@ Item {
         id: sleeper
         period: root.pet?.breath ?? 3
         tempo: root.pet?.flick ?? [1, 1]
-        awake: root.animate && root.onDesk.alive && root.pet !== null
+        awake: root.moves && root.onDesk.alive && root.pet !== null
     }
 
     Covers {
@@ -205,9 +285,10 @@ Item {
     Tonearm {
         id: tonearm
         playing: root.playing
-        progress: root.progress
+        resting: root.resting
+        progress: root.seenProgress
         curved: root.deck.arm === "curved"
-        animate: root.animate && !root.instant
+        animate: root.moves && !root.instant
         unit: root.unit * root.density
     }
 
@@ -229,23 +310,23 @@ Item {
         property real time: root.time
         property real spin: root.spin
         property real lamp: 0.5 * Math.sin(root.time * 0.7) + 0.3 * Math.sin(root.time * 1.9 + 1)
-        property real rain: root.weather.rain ?? 0
-        property real snow: root.weather.snow ?? 0
-        property real fog: root.weather.fog ?? 0
-        property real cloud: root.weather.cloud ?? 0.2
-        property real night: root.weather.night ?? 0.5
-        property real moon: root.weather.moon ?? 0.5
+        property real rain: 0
+        property real snow: 0
+        property real fog: 0
+        property real cloud: 0
+        property real night: 0
+        property real moon: root.seenWeather.moon ?? 0.5
         property real flash: 0
-        property real petals: root.view === "japan" && rain < 0.1 && snow < 0.1 ? 1 : 0
-        property real beacon: root.view === "coast" ? 1 : 0
+        property real petals: 0
+        property real beacon: 0
         property real sleeves: root.settings.covers.sleeves === "none" ? 1 : 3
         property real crate: root.crate ? 1 : 0
-        property real steam: root.onDesk.mug ? 1 : 0
+        property real steam: 0
         property real vinyl: Math.max(0, ["black", "coloured", "marbled", "picture"].indexOf(root.deck.vinyl))
         property real grain: root.settings.colour.grain
         property real breath: sleeper.breath * (root.pet?.swell ?? 0)
-        property real quiet: words.busy ? 1 : 0
-        property point orb: root.weather.orb ?? Qt.point(398, 150)
+        property real quiet: 0
+        property point orb: root.seenWeather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
         property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.stage[2], root.stage[3])
         property real pets: root.petName === "" ? 0 : 1
@@ -253,38 +334,6 @@ Item {
         property vector4d ears: root.pose?.root ? Qt.vector4d(root.pose.root[0], root.pose.root[1] + root.drop, sleeper.ear * turn, root.pose.reach) : Qt.vector4d(0, 0, 0, 0)
         property real flap: sleeper.tip * turn
         readonly property real turn: (root.pose?.twitch ?? 0) * Math.PI / 180
-
-        component Ease: NumberAnimation {
-            duration: root.instant ? 0 : 1600
-            easing.type: Easing.InOutQuad
-        }
-        Behavior on rain {
-            Ease {}
-        }
-        Behavior on snow {
-            Ease {}
-        }
-        Behavior on fog {
-            Ease {}
-        }
-        Behavior on cloud {
-            Ease {}
-        }
-        Behavior on night {
-            Ease {}
-        }
-        Behavior on petals {
-            Ease {}
-        }
-        Behavior on beacon {
-            Ease {}
-        }
-        Behavior on steam {
-            Ease {}
-        }
-        Behavior on quiet {
-            Ease {}
-        }
 
         property color a0: root.palette.ambient[0]
         property color a1: root.palette.ambient[1]
@@ -352,44 +401,6 @@ Item {
             Drift {}
         }
 
-        Timer {
-            interval: 9000
-            repeat: true
-            running: (root.weather.thunder ?? false) && root.animate
-            onTriggered: {
-                interval = 7000 + Math.random() * 16000;
-                strike.restart();
-            }
-        }
-        SequentialAnimation {
-            id: strike
-            NumberAnimation {
-                target: scene
-                property: "flash"
-                to: 0.55
-                duration: 70
-            }
-            NumberAnimation {
-                target: scene
-                property: "flash"
-                to: 0.15
-                duration: 110
-            }
-            NumberAnimation {
-                target: scene
-                property: "flash"
-                to: 0.45
-                duration: 60
-            }
-            NumberAnimation {
-                target: scene
-                property: "flash"
-                to: 0
-                duration: 900
-                easing.type: Easing.OutQuad
-            }
-        }
-
         fragmentShader: Qt.resolvedUrl("../shaders/room.frag.qsb")
     }
 
@@ -407,11 +418,13 @@ Item {
             height: 540
             settings: root.settings.text
             lines: root.lines
-            activeIndex: root.activeIndex
-            clock: root.lyricClock
+            activeIndex: root.seenLine
+            clock: root.seenClock
+            still: !root.moves
+            resting: root.resting
             title: root.title
             artist: [root.artist, root.album].filter(t => t).join(" · ")
-            progress: root.progress
+            progress: root.seenProgress
             ink: Qt.lighter(scene.a4, 1.12)
             lit: Qt.lighter(scene.g4, 1.04)
             shade: Qt.alpha(scene.a0, 0.55)
@@ -497,7 +510,7 @@ Item {
             canNext: root.canNext
             canPrevious: root.canPrevious
             canSeek: root.canSeek
-            progress: root.progress
+            progress: root.seenProgress
             length: root.length
             title: root.title
             artist: root.artist

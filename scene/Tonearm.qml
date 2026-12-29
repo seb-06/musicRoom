@@ -7,6 +7,7 @@ Item {
     property real progress: 0
     property bool curved: true
     property bool animate: true
+    property bool resting: false
     property real unit: 1
     property int patience: 8000
     readonly property var frame: [1030, 530, 480, 420]
@@ -52,8 +53,15 @@ Item {
         travel.start();
     }
 
+    function settle() {
+        homing.stop();
+        lifting.stop();
+        travel.stop();
+        place(resting ? angleFor(0.5) : playing ? angleFor(progress) : parked, true);
+    }
+
     function track() {
-        if (!playing)
+        if (!playing || resting)
             return;
         const to = angleFor(progress);
         if (down && Math.abs(to - angle) < 1)
@@ -64,7 +72,9 @@ Item {
 
     function follow() {
         homing.stop();
-        if (playing) {
+        if (resting) {
+            return;
+        } else if (playing) {
             track();
         } else if (angle === parked && !travel.running) {
             return;
@@ -78,11 +88,12 @@ Item {
         }
     }
 
+    onRestingChanged: settle()
     onPlayingChanged: follow()
     onProgressChanged: track()
     onAnimateChanged: if (!animate && moving)
-        place(playing ? angleFor(progress) : parked, true)
-    Component.onCompleted: place(playing && !animate ? angleFor(progress) : parked, true)
+        settle()
+    Component.onCompleted: animate && !resting ? place(parked, true) : settle()
 
     Timer {
         id: settled

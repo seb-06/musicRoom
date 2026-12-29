@@ -91,8 +91,9 @@ PluginComponent {
     readonly property real shift: (conf?.text.offset ?? 0) / 1000
     property real lyricClock: 0
     property int lyricLine: -1
+    readonly property bool watched: rooms.instances.some(w => w.awake)
     Timer {
-        interval: 60
+        interval: root.watched ? 60 : 1000
         repeat: true
         running: root.playing && root.showing && root.lines.length > 0
         onTriggered: {
@@ -254,6 +255,7 @@ PluginComponent {
 
     // wallpaper -------------------------------------------------------------
     Variants {
+        id: rooms
         model: Quickshell.screens.filter(s => !root.conf?.behaviour.monitors.length || root.conf.behaviour.monitors.includes(s.name))
 
         PanelWindow {
@@ -317,9 +319,20 @@ PluginComponent {
                         win.mapped = true;
                 }
             }
-            Component.onCompleted: mapped = root.showing
+            Component.onCompleted: {
+                behind = covered;
+                mapped = root.showing;
+            }
             readonly property var monitor: Hyprland.monitorFor(modelData)
             readonly property bool covered: (monitor?.activeWorkspace?.toplevels?.values ?? []).some(t => !(t.lastIpcObject?.floating ?? false))
+            property bool behind: false
+            onCoveredChanged: covered ? doze.restart() : behind = false
+            Timer {
+                id: doze
+                interval: 700
+                onTriggered: win.behind = win.covered
+            }
+            readonly property bool awake: mapped && !(behind && covered && root.conf?.behaviour.freeze) && !IdleService.isShellLocked && !IdleService.monitorsOff && !CompositorService.fullscreenToplevelOnScreen(modelData)
 
             Loader {
                 id: loader
@@ -348,7 +361,7 @@ PluginComponent {
                 sourceComponent: Scene.RoomScene {
                     settings: root.conf
                     playing: root.playing
-                    animate: win.mapped && !(win.covered && root.conf.behaviour.freeze) && !IdleService.isShellLocked && !IdleService.monitorsOff && !CompositorService.fullscreenToplevelOnScreen(win.modelData)
+                    resting: !win.awake
                     frameInterval: Math.round(1000 / root.conf.behaviour.fps)
                     artColors: root.colors
                     artUrl: root.art
