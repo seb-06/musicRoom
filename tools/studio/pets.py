@@ -96,22 +96,25 @@ SAUSAGES = {
 }
 
 
-def dachshund(p, coat):
-    c = SAUSAGES[coat]
+def spots(p, c):
+    if 'spots' not in c:
+        return
+    for _ in range(74):
+        s = p.r.uniform(2.4, 9)
+        p.oval(p.r.uniform(-90, 158), p.r.uniform(-62, 12), s * p.r.uniform(.8, 1.8), s * p.r.uniform(.55, 1), c['spots'][0] + (.8,), p.r.uniform(-.6, .6))
+    for _ in range(40):
+        p.oval(p.r.uniform(-90, 158), p.r.uniform(-60, 10), p.r.uniform(1.4, 4.6), p.r.uniform(1.2, 2.8), c['spots'][1] + (.7,))
+
+
+def lying(p, c):
     dark, mid, light = c['coat']
     under, over = tone(dark, -.07, .5), tone(light, .10)
     body = [(-88, -44), (-68, -53), (-42, -60), (-8, -62), (34, -59), (74, -58), (112, -63), (142, -54), (159, -28), (157, -2), (142, 16), (100, 21), (40, 22), (-30, 22), (-70, 21), (-94, 8)]
-    p.rest_on(-20, 196)
     p.shape([(140, -36), (164, -30), (186, -12), (204, 10), (216, 17), (198, 19), (174, 8), (146, -6)], p.lit(130, 214, mid, light))
     p.rim([(150, -35), (172, -24), (190, -7), (206, 12)], 1.8)
     p.shape(body, p.lit(-94, 159, dark, mid, light))
     with p.inside(body):
-        if 'spots' in c:
-            for _ in range(74):
-                s = p.r.uniform(2.4, 9)
-                p.oval(p.r.uniform(-90, 158), p.r.uniform(-62, 12), s * p.r.uniform(.8, 1.8), s * p.r.uniform(.55, 1), c['spots'][0] + (.8,), p.r.uniform(-.6, .6))
-            for _ in range(40):
-                p.oval(p.r.uniform(-90, 158), p.r.uniform(-60, 10), p.r.uniform(1.4, 4.6), p.r.uniform(1.2, 2.8), c['spots'][1] + (.7,))
+        spots(p, c)
         p.shape([(-80, -58), (-44, -66), (30, -65), (110, -70), (160, -50), (164, -24), (142, -40), (112, -51), (70, -47), (20, -48), (-30, -46), (-60, -42)], tone(light, .05, 1, .42))
         p.shape([(-110, 30), (-96, 8), (-60, 6), (-14, 11), (40, 5), (90, 10), (170, 12), (170, 34), (0, 36)], under + (.72,))
         p.shape([(70, 26), (66, 0), (74, -26), (96, -42), (124, -42), (148, -24), (156, 0), (146, 26)], tone(light, 0, 1, .34))
@@ -126,6 +129,10 @@ def dachshund(p, coat):
     for x in (74, 81):
         p.brush([(x + 1, 13), (x - 1.5, 17), (x - 1, 22)], under + (.8,), 1.2, .5)
 
+
+def forelegs(p, c):
+    dark, mid, _ = c['coat']
+    under = tone(dark, -.07, .5)
     p.shape([(-168, 21), (-170, 14), (-158, 9), (-132, 8), (-108, 10), (-104, 20), (-130, 23)], tone(c['paw'], -.10, .8))
     p.shape([(-184, 25), (-188, 18), (-180, 11), (-160, 8), (-116, 8), (-72, 6), (-40, 2), (-26, 12), (-34, 23), (-80, 25), (-130, 26)], c['paw'] if 'points' in c else p.lit(-184, -30, tone(c['paw'], -.03), c['paw']))
     if 'points' in c:
@@ -136,11 +143,17 @@ def dachshund(p, coat):
     for x, y in ((-187, 21), (-180, 24.4), (-171, 25.4)):
         p.oval(x, y, 1.9, 1.3, DARK, .3)
 
+
+def collar(p, c):
     p.shape([(-78, -54), (-64, -57), (-52, -38), (-49, -10), (-54, 10), (-66, 15), (-62, -8), (-66, -34)], c['collar'])
     p.brush([(-65, -56), (-53, -37), (-50, -10), (-54, 9)], tone(c['collar'], .16), 1.2)
     p.oval(-58, 16, 5.4, 5.6, (.62, .8, 0))
     p.oval(-59, 15, 3.6, 3.8, (.90, .75, 0))
 
+
+def skull(p, c):
+    dark, mid, light = c['coat']
+    under = tone(dark, -.07, .5)
     head = [(-80, -58), (-100, -67), (-120, -65), (-133, -56), (-143, -46), (-157, -40), (-172, -34), (-187, -27), (-197, -20), (-200, -12), (-196, -4), (-184, 2), (-162, 8), (-138, 11), (-112, 13), (-88, 11), (-72, -2), (-66, -26), (-70, -46)]
     p.shape(head, p.lit(-200, -66, tone(mid, -.02), tone(mid, .06, 1.1)))
     with p.inside(head):
@@ -158,9 +171,23 @@ def dachshund(p, coat):
     p.shape([(-202, -14), (-198, -22), (-189, -24), (-183, -18), (-185, -10), (-192, -6), (-199, -8)], (.07, 0, .15))
     p.shape([(-199, -17), (-195, -21), (-189, -21), (-190, -18), (-195, -17)], (.52, .18, .05, .9))
     p.brush([(-198, -11), (-194, -12.6), (-190, -10.6)], (.01, 0, .1), 1.4, .5)
+
+
+def lids(p, c):
     p.asleep([(-135, -35.5), (-129, -31.6), (-121, -31.4), (-114, -35)], c.get('eye', DARK if 'lid' not in c else c['lid']))
+
+
+def brow(p, c):
+    mid = c['coat'][1]
     p.brush([(-137, -42), (-128, -47), (-117, -45), (-111, -40)], tone(mid, .16, 1.2, .7), 1.1)
     p.rim([(-104, -67.5), (-120, -65.5), (-133, -56.5), (-143, -46.5), (-157, -40.5), (-172, -34.5), (-186, -27.6)], 1.7 if not p.flip else 2.6)
+
+
+def dachshund(p, coat):
+    c = SAUSAGES[coat]
+    p.rest_on(-20, 196)
+    for part in (lying, forelegs, collar, skull, lids, brow):
+        part(p, c)
 
 
 def dachshund_ear(p, coat):

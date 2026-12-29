@@ -13,6 +13,7 @@ layout(std140, binding = 0) uniform buf {
     float leaves;
     vec4 area;
     vec4 foliage;
+    mat4 two;
     vec4 a0; vec4 a1; vec4 a2; vec4 a3; vec4 a4;
     vec4 g0; vec4 g1; vec4 g2; vec4 g3; vec4 g4;
     vec4 w0; vec4 w1; vec4 w2; vec4 w3; vec4 w4;
@@ -90,10 +91,11 @@ vec4 jacket(int i, vec2 p, float shadow) {
     if (at != clamp(at, 0.0, 1.0))
         return vec4(0.0);
     float lod = max(0.0, log2(max(step_.x, step_.y) * grid / SHEET.z * float(textureSize(covers, 0).x) * 0.25));
-    vec4 s = cell(boxed > 0.5 ? 4 + i : i, at, lod);
+    int slot = boxed > 0.5 ? 4 + i : i;
+    vec4 s = cell(slot, at, lod);
     if (s.a < 0.004)
         return vec4(0.0);
-    vec3 c = settled(s.rgb / s.a);
+    vec3 c = settled(s.rgb / s.a, two[slot % 4][slot / 4]);
     if (boxed > 0.5) {
         c = mix(c, glow(0.85), 0.10 * smoothstep(0.30, 0.0, uv.y));
         c *= 1.0 - 0.86 * dark(uv.y / step_.y, i == 0);

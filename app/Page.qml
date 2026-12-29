@@ -8,7 +8,7 @@ Flickable {
     property string title
     property string note
     default property alias groups: grid.data
-    readonly property var paths: Object.keys(Hub.store.schema).filter(p => p.startsWith(section + ".") && !Hub.locked(p) && p !== "behaviour.enabled")
+    readonly property var paths: Object.keys(Hub.store.schema).filter(p => p.startsWith(section + ".") && !Hub.locked(p) && p !== "behaviour.enabled" && p !== "covers.albums")
     readonly property bool changed: paths.some(p => JSON.stringify(Hub.value(p)) !== JSON.stringify(Hub.plain(p)))
 
     contentHeight: grid.y + grid.implicitHeight + 28

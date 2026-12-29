@@ -92,6 +92,23 @@ function build(colors, strength) {
     };
 }
 
+function lights(colors, strength) {
+    const k = Math.min(1, strength ?? 1), out = [];
+    const lively = (colors || []).map(toLch).filter(c => c.C > 0.045 && c.L > 0.18).sort((a, b) => b.C * (0.4 + b.L) - a.C * (0.4 + a.L));
+    for (const c of lively)
+        if (out.length < 3 && out.every(o => gap(o.h, c.h) > 36))
+            out.push(c);
+    if (out.length === 0)
+        return [[0.84, 0.050, 75], [0.80, 0.030, 40], [0.80, 0.025, 255]].map(s => color(s[0], s[1] * k, s[2]));
+    for (const side of [30, 330])
+        if (out.length < 3)
+            out.push({
+                C: out[0].C * 0.9,
+                h: (out[0].h + side) % 360
+            });
+    return out.map(c => color(0.72, Math.min(0.19, Math.max(0.10, c.C * 1.25)) * k, c.h));
+}
+
 function sample(ramp, t) {
     const x = Math.min(1, Math.max(0, t)) * 4, i = Math.min(3, Math.floor(x)), k = x - i;
     const a = ramp[i], b = ramp[i + 1];

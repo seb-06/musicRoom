@@ -15,7 +15,10 @@ Item {
 
     readonly property real parked: -4
     readonly property real cradle: 0.3
+    // from here on the needle is off the record
+    readonly property real clear: 0.04
     readonly property bool moving: travel.running || lifting.running
+    property bool held: false
 
     property real angle: parked
     property real raised: cradle
@@ -28,6 +31,34 @@ Item {
         const radius = outer + (inner - outer) * Math.min(1, Math.max(0, at));
         const d = Math.hypot(dx, dz);
         return -(Math.atan2(dx, dz) - Math.acos((reach * reach + d * d - radius * radius) / (2 * reach * d))) * 180 / Math.PI;
+    }
+
+    // a point of the tube in the room, so far from the pivot
+    function point(along, a, high) {
+        const s = Math.sin(a * Math.PI / 180), c = Math.cos(a * Math.PI / 180);
+        const v = Math.min(1, Math.max(0, (along / 25.6 - 0.08) / 0.753));
+        const aside = 1.72 * v + (curved ? 1.9 * Math.sin(Math.PI * v * v * (1.5 - 0.5 * v)) : 0);
+        return {
+            x: 28.5 + along * s + aside * c,
+            y: 13.6 + (-0.45 + 1.25 * high) / 25.6 * along,
+            z: 10.6 - along * c + aside * s
+        };
+    }
+
+    // somebody else moves the arm
+    function seize() {
+        homing.stop();
+        lifting.stop();
+        travel.stop();
+        held = true;
+        down = false;
+    }
+
+    function release() {
+        held = false;
+        if (Math.abs(angle - parked) < 0.01)
+            place(parked, true);
+        follow();
     }
 
     function place(to, land) {
@@ -50,10 +81,12 @@ Item {
         travel.stop();
         down = false;
         travel.to = to;
+        travel.there = Math.abs(to - angle) < 1;
         travel.start();
     }
 
     function settle() {
+        held = false;
         homing.stop();
         lifting.stop();
         travel.stop();
@@ -61,7 +94,7 @@ Item {
     }
 
     function track() {
-        if (!playing || resting)
+        if (!playing || resting || held)
             return;
         const to = angleFor(progress);
         if (down && Math.abs(to - angle) < 1)
@@ -72,7 +105,7 @@ Item {
 
     function follow() {
         homing.stop();
-        if (resting) {
+        if (resting || held) {
             return;
         } else if (playing) {
             track();
@@ -120,7 +153,7 @@ Item {
             target: root
             property: "raised"
             to: 1
-            duration: 720 * (1 - root.raised)
+            duration: 720 * Math.abs(1 - root.raised)
             easing.type: Easing.InOutSine
         }
     }
@@ -132,19 +165,21 @@ Item {
     SequentialAnimation {
         id: travel
         property real to: root.parked
+        // it may be hovering in the right place already
+        property bool there: false
         Lift {}
         PauseAnimation {
-            duration: 120
+            duration: travel.there ? 0 : 120
         }
         NumberAnimation {
             target: root
             property: "angle"
             to: travel.to
-            duration: 380 + 42 * Math.abs(travel.to - root.angle)
+            duration: travel.there ? 120 : 380 + 42 * Math.abs(travel.to - root.angle)
             easing.type: Easing.InOutSine
         }
         PauseAnimation {
-            duration: 260
+            duration: travel.there ? 0 : 260
         }
         ParallelAnimation {
             NumberAnimation {
@@ -180,7 +215,7 @@ Item {
         property real raised: root.raised
         property real lever: root.lever
         property real curved: root.curved ? 1 : 0
-        property real grid: root.moving ? 2 : 3
+        property real grid: root.moving || root.held && !root.down ? 2 : 3
         property vector4d frame: Qt.vector4d(root.frame[0], root.frame[1], root.frame[2], root.frame[3])
         fragmentShader: Qt.resolvedUrl("../shaders/arm.frag.qsb")
     }

@@ -8,10 +8,12 @@ Item {
     property var settings
     property string song: ""
     property string playing: ""
+    property string album: ""
     property bool keeper: true
 
     readonly property int keep: 24
     property var recent: []
+    property var albums: ({})
     property var sorted: []
     property bool settled: false
     property var pictures: []
@@ -26,8 +28,16 @@ Item {
     readonly property string shuffle: settings.shuffle
     readonly property string script: decodeURIComponent(Qt.resolvedUrl("covers.sh").toString().replace("file://", ""))
 
+    readonly property var names: Object.assign({}, albums, {
+        [playing]: album
+    })
+
+    function link(path) {
+        return "file://" + path.split("/").map(encodeURIComponent).join("/");
+    }
+
     function lines(text) {
-        return text.split("\n").filter(l => l !== "").map(l => "file://" + l.split("/").map(encodeURIComponent).join("/"));
+        return text.split("\n").filter(l => l !== "");
     }
 
     function deal() {
@@ -65,6 +75,7 @@ Item {
             deal();
     }
     onPlayingChanged: store.restart()
+    onAlbumChanged: store.restart()
 
     Timer {
         id: store
@@ -75,7 +86,7 @@ Item {
             root.settled = true;
             history.running = false;
             history.current = root.playing.startsWith("file://");
-            history.command = root.keeper && history.current ? [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep)] : [root.script, "recent", String(root.keep)];
+            history.command = root.keeper && history.current ? [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep), root.album] : [root.script, "recent", String(root.keep)];
             history.running = true;
         }
     }
@@ -87,9 +98,12 @@ Item {
         running: true
         stdout: StdioCollector {
             onStreamFinished: {
-                const list = root.lines(text);
-                if (list.length > 0)
+                const rows = root.lines(text).map(l => l.split("\t")), list = rows.map(r => root.link(r[0])), albums = {};
+                rows.forEach((r, i) => albums[list[i]] = r[1]);
+                if (list.length > 0) {
+                    root.albums = albums;
                     root.recent = list;
+                }
                 if (root.settled)
                     root.sorted = history.current && list.length > 0 ? list.slice(1) : root.recent;
             }
@@ -100,7 +114,7 @@ Item {
         id: finder
         stdout: StdioCollector {
             onStreamFinished: {
-                root.pictures = root.lines(text);
+                root.pictures = root.lines(text).map(root.link);
                 root.scanned = Date.now();
                 root.scanning = false;
                 root.deal();

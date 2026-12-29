@@ -7,6 +7,7 @@ layout(std140, binding = 0) uniform buf {
     float qt_Opacity;
     float time;
     float spin;
+    float sweep;
     float lamp;
     float rain;
     float snow;
@@ -23,9 +24,15 @@ layout(std140, binding = 0) uniform buf {
     float breath;
     float quiet;
     float drawn;
+    float tv;
+    float bulb;
+    float ball;
     vec2 orb;
     vec4 armFrame;
     vec4 petFrame;
+    vec4 frontFrame;
+    vec4 bite;
+    float ahead;
     float pets;
     vec4 chest;
     vec4 ears;
@@ -33,6 +40,7 @@ layout(std140, binding = 0) uniform buf {
     vec4 a0; vec4 a1; vec4 a2; vec4 a3; vec4 a4;
     vec4 g0; vec4 g1; vec4 g2; vec4 g3; vec4 g4;
     vec4 w0; vec4 w1; vec4 w2; vec4 w3; vec4 w4;
+    vec4 l0; vec4 l1; vec4 l2;
 };
 layout(binding = 1) uniform sampler2D room;
 layout(binding = 2) uniform sampler2D mask;
@@ -41,6 +49,7 @@ layout(binding = 4) uniform sampler2D arm;
 layout(binding = 5) uniform sampler2D pet;
 layout(binding = 6) uniform sampler2D ear;
 layout(binding = 7) uniform sampler2D front;
+layout(binding = 8) uniform sampler2D screen;
 
 #include "geometry.glsl"
 #include "ramps.glsl"
@@ -171,10 +180,34 @@ vec4 art(vec2 uv, float lod) { return cell(drawn > 0.5 ? 3 : 0, uv, lod); }
 
 #include "record.glsl"
 
+float marks(vec2 p) {
+    vec2 at = (p - CENTRE) / FOCAL;
+    vec3 way = vec3(at.x, -at.y * COS - SIN, COS - at.y * SIN), from = EYE - SPINDLE;
+    float a = dot(way.xz, way.xz), b = dot(from.xz, way.xz), c = dot(from.xz, from.xz) - PLATTER * PLATTER, d = b * b - a * c;
+    if (d < 0.0)
+        return 0.0;
+    vec3 hit = from + way * (-b - sqrt(d)) / a;
+    const float SLOT = 6.2831853 / 60.0;
+    float high = hit.y + SPINDLE.y - DECK - 1.60, turned = (atan(hit.z, hit.x) + spin) / SLOT, sum = 0.0;
+    if (abs(high) > 0.5)
+        return 0.0;
+    for (int i = 0; i < 8; i++) {
+        float x = turned + 0.36 * sweep / SLOT * (float(i) / 8.0 - 0.5);
+        float far = length(vec2((fract(x) - 0.5) * SLOT * PLATTER, high));
+        sum += (1.0 - smoothstep(0.27, 0.34, far)) * step(mod(floor(x), 5.0), 2.5);
+    }
+    return sum / 8.0;
+}
+
 vec2 on(mat3 plane, vec2 p) {
     vec3 q = plane * vec3(p, 1.0);
     return q.xy / q.z;
 }
+
+#ifdef LIT
+#include "lights.glsl"
+#endif
+#include "tube.glsl"
 
 vec3 lay(vec3 under, vec4 s) {
     return s.a < 0.003 ? under : mix(under, shade(s.rgb / s.a), s.a);
@@ -221,21 +254,44 @@ void main() {
         col = mix(col, weather(p, outside(p, d, m.g)), m.r);
     if (sheet > 0.0)
         col = mix(col, textureLod(room, jacket, 0.0).rgb, sheet);
+#ifdef LIT
+    col = globed(p, col, globe * ball);
+#endif
 
-    vec2 r = on(RECORD, p);
+    vec2 r = on(RECORD, p), q;
     float dist = length(r), px = fwidth(dist);
-    if (dist < RADIUS + 0.3)
-        col = mix(col, record(r, dist, px), 1.0 - smoothstep(RADIUS - px, RADIUS, dist));
+    if (tv > 0.5) {
+        col = spill(p, col);
+        if (p == clamp(p, SCREEN_BOX.xy, SCREEN_BOX.xy + SCREEN_BOX.zw))
+            col = tube(p, col);
+    } else {
+        if (dist > RADIUS - px && p == clamp(p, RIM.xy, RIM.zw))
+            col = mix(col, shade(vec3(0.10, 0.0, 0.1)), 0.86 * marks(p));
+        if (dist < RADIUS + 0.3)
+            col = mix(col, record(r, dist, px), 1.0 - smoothstep(RADIUS - px, RADIUS, dist));
+        q = (p - armFrame.xy) / armFrame.zw;
+        if (armFrame.z > 0.0 && q == clamp(q, 0.0, 1.0))
+            col = lay(col, texture(arm, q));
+    }
 
-    vec2 q = (p - armFrame.xy) / armFrame.zw;
-    if (armFrame.z > 0.0 && q == clamp(q, 0.0, 1.0))
-        col = lay(col, texture(arm, q));
+    vec2 near = (p - frontFrame.xy) / frontFrame.zw;
+    bool low = near == clamp(near, 0.0, 1.0);
+    if (low && ahead > 0.5)
+        col = lay(col, texture(front, near));
 
     q = (p - petFrame.xy) / petFrame.zw;
-    bool low = q == clamp(q, 0.0, 1.0);
-    if (pets > 0.0 && low) {
+    if (pets > 0.0 && q == clamp(q, 0.0, 1.0)) {
         vec2 there = breathe(p, mix(chest.w, 1.0, smoothstep(1.0, 0.15, abs(p.x - chest.x) / chest.y)));
-        col = lay(col, texture(pet, (there - petFrame.xy) / petFrame.zw));
+        vec4 body = texture(pet, (there - petFrame.xy) / petFrame.zw);
+        col = lay(col, body);
+        if (bite.z != 0.0 || bite.w != 0.0) {
+            vec2 a = (p - armFrame.xy) / armFrame.zw;
+            vec2 off = p - bite.xy;
+            float along = dot(off, bite.zw), aside = abs(off.x * bite.w - off.y * bite.z);
+            float held = smoothstep(-0.7, 0.7, along) * step(aside, 12.0 + 0.35 * along) * body.a;
+            if (held > 0.0 && a == clamp(a, 0.0, 1.0))
+                col = lay(col, texture(arm, a) * held);
+        }
         if (ears.w > 0.0) {
             vec2 e = breathe(p, chest.w) - ears.xy;
             float a = mix(ears.z, flap, smoothstep(0.0, 1.0, length(e) / ears.w));
@@ -244,8 +300,8 @@ void main() {
         }
     }
 
-    if (low)
-        col = lay(col, texture(front, q));
+    if (low && ahead < 0.5)
+        col = lay(col, texture(front, near));
 
     vec2 st = p - MUG;
     if (steam > 0.0 && st.y < 6.0 && st.y > -230.0 && abs(st.x) < 90.0) {
@@ -259,6 +315,9 @@ void main() {
         }
     }
 
+#ifdef LIT
+    col = lamplit(p, col, 1.0 - m.r, bulb, ball * (1.0 - globe));
+#endif
     col += (hash(floor(p * 1.3333) + 0.5) - 0.5) * 0.022 * grain;
     fragColor = vec4(clamp(col, 0.0, 1.0), 1.0) * qt_Opacity;
 }

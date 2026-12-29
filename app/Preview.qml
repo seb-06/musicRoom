@@ -84,18 +84,21 @@ ClippingRectangle {
         }
 
         sourceComponent: Scene.RoomScene {
+            readonly property bool sample: !Hub.music || Hub.telly && !Hub.video
             settings: Hub.values
-            playing: Hub.music ? Hub.news.playing : true
+            video: Hub.video || Hub.telly
+            playing: sample ? true : Hub.news.playing
             artColors: Hub.roomColors
-            artUrl: Hub.art
+            artUrl: Hub.telly && sample ? "" : Hub.art
             history: Hub.library.previous
             crateArt: Hub.library.crate
+            looks: Hub.moods.looks
             progress: 0.32
             length: Hub.news.length || 214
-            title: Hub.news.title || "Song title"
-            artist: Hub.news.artist || "Artist"
-            album: Hub.news.album ?? (Hub.music ? "" : "Album")
-            lines: Hub.value("text.lyrics") ? root.lines : []
+            title: !sample ? Hub.news.title : Hub.telly ? "A video without a picture" : "Song title"
+            artist: !sample ? Hub.news.artist : Hub.telly ? "Its channel" : "Artist"
+            album: !sample ? Hub.news.album : Hub.telly ? "" : "Album"
+            lines: Hub.value("text.lyrics") && !video ? root.lines : []
             activeIndex: Math.floor(root.clock / 5)
             lyricClock: root.clock
             weather: Hub.weather
@@ -125,7 +128,7 @@ ClippingRectangle {
             id: tag
             anchors.centerIn: parent
             width: Math.min(implicitWidth, root.width - 60)
-            text: Hub.music ? Hub.news.title + (Hub.news.artist ? ", " + Hub.news.artist : "") : "Nothing is playing, so this is an example"
+            text: Hub.telly && !Hub.video ? "This is how a video without a picture looks" : Hub.music ? Hub.news.title + (Hub.news.artist ? ", " + Hub.news.artist : "") : "Nothing is playing, so this is an example"
             color: "white"
             font.pixelSize: 13
             font.weight: Font.Medium

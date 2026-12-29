@@ -76,6 +76,24 @@ local function decode(s)
                 j = j + 1
             end
             return nil
+        elseif c == '{' then
+            local out, j = {}, s:find('%S', i + 1)
+            if j and s:sub(j, j) == '}' then return out, j + 1 end
+            while j do
+                local key, v
+                key, j = value(j)
+                j = type(key) == 'string' and s:match('^%s*:()', j)
+                if not j then return nil end
+                v, j = value(j)
+                if v == nil then return nil end
+                out[key] = v
+                j = s:find('%S', j)
+                c = j and s:sub(j, j)
+                if c == '}' then return out, j + 1 end
+                if c ~= ',' then return nil end
+                j = j + 1
+            end
+            return nil
         end
         local word = s:match('^[%w%.+-]+', i)
         if word == 'true' or word == 'false' then return word == 'true', i + #word end
@@ -113,7 +131,32 @@ local function show(v)
     return type(v) == 'table' and 'a table' or type(v) == 'string' and '"' .. v .. '"' or tostring(v)
 end
 
-local function check(entry, v)
+local check
+
+local function looks(v)
+    local out, wrong = {}, {}
+    for album, look in pairs(v) do
+        local good = {}
+        if type(album) ~= 'string' or type(look) ~= 'table' then
+            wrong[#wrong + 1] = show(album) .. ' needs a look such as { style = "comic" }'
+        else
+            for key, x in pairs(look) do
+                local entry, why = x ~= 'album' and entries[({ style = 'covers.style', view = 'room.view' })[key]]
+                if entry then
+                    good[key], why = check(entry, x)
+                else
+                    why = x == 'album' and tostring(key) .. ' cannot be "album" here' or tostring(key) .. ' is unknown, only style and view'
+                end
+                if why then wrong[#wrong + 1] = show(album) .. ': ' .. why end
+            end
+            if next(good) then out[album] = good end
+        end
+    end
+    table.sort(wrong)
+    return out, wrong[1] and table.concat(wrong, ', ')
+end
+
+function check(entry, v)
     if entry.kind == 'pick' then
         for _, option in ipairs(entry.options) do
             if option == v then return option end
@@ -138,6 +181,9 @@ local function check(entry, v)
     elseif entry.kind == 'text' then
         if type(v) == 'string' then return v end
         return nil, show(v) .. ' is not text'
+    elseif entry.kind == 'albums' then
+        if type(v) == 'table' then return looks(v) end
+        return nil, show(v) .. ' is not a table'
     end
     if type(v) ~= 'table' then return nil, show(v) .. ' is not a list' end
     local out = {}
@@ -150,9 +196,11 @@ end
 
 local function same(a, b)
     if type(a) ~= 'table' or type(b) ~= 'table' then return a == b end
-    if #a ~= #b then return false end
-    for i = 1, #a do
-        if a[i] ~= b[i] then return false end
+    for k, v in pairs(a) do
+        if not same(v, b[k]) then return false end
+    end
+    for k in pairs(b) do
+        if a[k] == nil then return false end
     end
     return true
 end
@@ -163,7 +211,11 @@ local function resolve(raw)
         local section = raw[entry.section]
         local v = type(section) == 'table' and section[entry.key]
         local good, why
-        if type(section) == 'table' and section[entry.key] ~= nil then good, why = check(entry, v) end
+        if type(section) == 'table' and section[entry.key] ~= nil then
+            good, why = check(entry, v)
+        elseif type(section) == 'table' and entry.was then
+            good = entry.was[section[entry.was.key]]
+        end
         if why then
             problems[#problems + 1] = entry.path .. ': ' .. why
             wrong[entry.path] = true
@@ -171,8 +223,12 @@ local function resolve(raw)
         if good == nil then good = entry.default end
         values[entry.path] = good
     end
-    local sections = {}
+    local sections, known = {}, {}
     for _, section in ipairs(schema) do sections[section.key] = true end
+    for path, entry in pairs(entries) do
+        known[path] = true
+        if entry.was then known[entry.section .. '.' .. entry.was.key] = true end
+    end
     for key, section in pairs(raw) do
         if not sections[key] then
             problems[#problems + 1] = tostring(key) .. ': unknown section'
@@ -180,7 +236,7 @@ local function resolve(raw)
             problems[#problems + 1] = key .. ': is not a table'
         else
             for k in pairs(section) do
-                if not entries[key .. '.' .. tostring(k)] then problems[#problems + 1] = key .. '.' .. tostring(k) .. ': unknown setting' end
+                if not known[key .. '.' .. tostring(k)] then problems[#problems + 1] = key .. '.' .. tostring(k) .. ': unknown setting' end
             end
         end
     end
@@ -268,8 +324,11 @@ local function parse(tokens, at)
         local one, two = tokens[first], tokens[first + 1]
         field.plain = i - first == 1 and (one.kind ~= 'name' or one.text == 'true' or one.text == 'false') or i - first == 2 and is(one, '-') and two.kind == 'number'
         if field.table then
-            field.plain = true
-            for _, x in ipairs(field.table.fields) do field.plain = field.plain and x.plain and not x.key and not x.table end
+            field.plain, field.whole = true, true
+            for _, x in ipairs(field.table.fields) do
+                field.plain = field.plain and x.plain and not x.key and not x.table
+                field.whole = field.whole and (x.plain or x.whole)
+            end
         end
         if is(tokens[i], ',') or is(tokens[i], ';') then
             field.comma = tokens[i].to
@@ -304,6 +363,13 @@ local function quote(s)
     return ('%q'):format(s):gsub('\\\n', '\\n'):gsub('\\9', '\\t')
 end
 
+local function sorted(t)
+    local keys = {}
+    for k in pairs(t) do keys[#keys + 1] = k end
+    table.sort(keys)
+    return keys
+end
+
 local literal
 function literal(v)
     if type(v) == 'string' then return (quote(v)) end
@@ -311,10 +377,23 @@ function literal(v)
     if type(v) ~= 'table' then return tostring(v) end
     local out = {}
     for i, x in ipairs(v) do out[i] = literal(x) end
+    if #out == 0 then
+        for i, k in ipairs(sorted(v)) do out[i] = k .. ' = ' .. literal(v[k]) end
+    end
     return #out == 0 and '{}' or '{ ' .. table.concat(out, ', ') .. ' }'
 end
 
-local function line(entry, v)
+local function named(album, look) return ('[%s] = %s'):format(quote(album), literal(look)) end
+
+local function value(entry, v, indent)
+    if entry.kind ~= 'albums' or not next(v) then return literal(v) end
+    local out = { '{' }
+    for _, album in ipairs(sorted(v)) do out[#out + 1] = indent .. (indent:find('\t') and '\t' or '    ') .. named(album, v[album]) .. ',' end
+    out[#out + 1] = indent .. '}'
+    return table.concat(out, '\n')
+end
+
+local function line(entry, v, indent)
     local hint = entry.hint
     if entry.kind == 'pick' then
         local names = {}
@@ -325,11 +404,17 @@ local function line(entry, v)
     elseif entry.kind == 'range' then
         hint = ('%.14g to %.14g, %s'):format(entry.low, entry.high, hint)
     end
-    return ('%s = %s,%s'):format(entry.key, literal(v), hint and ' -- ' .. hint or '')
+    return ('%s = %s,%s'):format(entry.key, value(entry, v, indent), hint and ' -- ' .. hint or '')
 end
 
 local function insert(source, t, entry_lines, bare)
     local last = t.fields[#t.fields]
+    if not last and source:sub(t.from + 1, t.to - 1):find('%S') then
+        local inner = source:sub(t.from + 1, t.to - 1):gsub('%s+$', '')
+        local close = source:sub(1, t.to - 1):match('\n([ \t]*)$') or source:sub(1, t.from):match('([ \t]*)[^\n]*$')
+        local step = inner:match('\n([ \t]+)[^\n]*$') or close .. (close:find('\t') and '\t' or '    ')
+        return source:sub(1, t.from) .. inner .. '\n' .. entry_lines(step) .. '\n' .. close .. source:sub(t.to)
+    end
     if not last then
         return source:sub(1, t.from) .. (bare and ' ' .. bare .. ' ' or '\n' .. entry_lines('    ') .. '\n') .. source:sub(t.to)
     end
@@ -349,31 +434,71 @@ local function insert(source, t, entry_lines, bare)
     return source:sub(1, eol) .. entry_lines(indent) .. '\n' .. source:sub(eol + 1)
 end
 
-local function edit(source, entry, v)
+local function remove(source, field)
+    local head, tail = source:sub(1, field.start - 1), source:sub((field.comma or field.to) + 1)
+    local own, rest = head:match('\n[ \t]*$'), tail:match('^[ \t]*%-%-[^%[\n][^\n]*') or tail:match('^[ \t]*')
+    if own and tail:sub(#rest + 1, #rest + 1) == '\n' then return head:sub(1, -#own - 1) .. tail:sub(#rest + 1) end
+    return head .. tail:gsub('^[ \t]+', '')
+end
+
+local function adjust(source, entry, v, before)
+    local names = {}
+    for album in pairs(v) do names[album] = true end
+    for album in pairs(before) do names[album] = true end
+    for _, album in ipairs(sorted(names)) do
+        if not same(v[album], before[album]) then
+            local t = find(find(outline(source), entry.section).table, entry.key).table
+            local field = find(t, album)
+            if field and v[album] then
+                source = source:sub(1, field.from - 1) .. literal(v[album]) .. source:sub(field.to + 1)
+            elseif field then
+                source = remove(source, field)
+            else
+                source = insert(source, t, function(indent) return indent .. named(album, v[album]) .. ',' end, named(album, v[album]))
+            end
+        end
+    end
+    local t = find(find(outline(source), entry.section).table, entry.key).table
+    if source:sub(t.from + 1, t.to - 1):find('%S') then return source end
+    return source:sub(1, t.from) .. source:sub(t.to)
+end
+
+local function simple(entry, field)
+    return field.plain or entry.kind == 'albums' and field.whole
+end
+
+local function edit(source, entry, v, before)
     local root = outline(source)
     if not root then return nil end
     local section = find(root, entry.section)
     if not section then
         return insert(source, root, function(indent)
             local step = indent:find('\t') and '\t' or '    '
-            return indent .. entry.section .. ' = {\n' .. indent .. step .. line(entry, v) .. '\n' .. indent .. '},'
+            return indent .. entry.section .. ' = {\n' .. indent .. step .. line(entry, v, indent .. step) .. '\n' .. indent .. '},'
         end)
     end
     if not section.table then return nil end
     local field = find(section.table, entry.key)
-    if not field then
-        return insert(source, section.table, function(indent) return indent .. line(entry, v) end, entry.key .. ' = ' .. literal(v))
+    local old = entry.was and find(section.table, entry.was.key)
+    if not field and old then
+        if not old.plain then return nil end
+        return source:sub(1, old.start - 1) .. entry.key .. ' = ' .. literal(v) .. source:sub(old.to + 1)
     end
-    if not field.plain then return nil end
-    return source:sub(1, field.from - 1) .. literal(v) .. source:sub(field.to + 1)
+    if not field then
+        return insert(source, section.table, function(indent) return indent .. line(entry, v, indent) end, entry.key .. ' = ' .. value(entry, v, ''))
+    end
+    if not simple(entry, field) then return nil end
+    if entry.kind == 'albums' and field.table and source:sub(field.table.from + 1, field.table.to - 1):find('%S') then return adjust(source, entry, v, before) end
+    local indent = source:sub(1, field.start - 1):match('([ \t]*)[^\n]*$')
+    return source:sub(1, field.from - 1) .. value(entry, v, indent) .. source:sub(field.to + 1)
 end
 
 local function locked(source)
     local out, root = {}, outline(source)
     for _, entry in ipairs(order) do
         local section = root and find(root, entry.section)
-        local field = section and section.table and find(section.table, entry.key)
-        if not root or section and not section.table or field and not field.plain then out[#out + 1] = entry.path end
+        local field = section and section.table and (find(section.table, entry.key) or entry.was and find(section.table, entry.was.key))
+        if not root or section and not section.table or field and not simple(entry, field) then out[#out + 1] = entry.path end
     end
     return out
 end
@@ -385,7 +510,7 @@ local function template()
         out[#out + 1] = '    ' .. section.key .. ' = {'
         for _, entry in ipairs(section) do
             for _, note in ipairs(entry.above or {}) do out[#out + 1] = '        -- ' .. note end
-            out[#out + 1] = '        ' .. line(entry, entry.default)
+            out[#out + 1] = '        ' .. line(entry, entry.default, '        ')
         end
         out[#out + 1] = '    },'
     end
@@ -456,7 +581,7 @@ elseif command == 'get' and path and arg[3] then
     if not entry then fail('unknown setting ' .. arg[3]) end
     local _, flat = report(source or template(), name)
     local v = flat[entry.path]
-    print(type(v) == 'table' and table.concat(v, '\n') or tostring(v))
+    print(entry.kind == 'albums' and encode(v) or type(v) == 'table' and table.concat(v, '\n') or tostring(v))
 elseif (command == 'set' or command == 'reset') and path and (arg[3] or command == 'reset') then
     source = source or template()
     local _, before, wrong = report(source, name)
@@ -478,7 +603,7 @@ elseif (command == 'set' or command == 'reset') and path and (arg[3] or command 
             if v == nil or entry.kind == 'text' and type(v) ~= 'string' then v = given end
             if entry.kind == 'list' and type(v) == 'string' then v = v == '' and {} or { v } end
             local good, why = check(entry, v)
-            if good == nil then fail(entry.path .. ': ' .. why) end
+            if why then fail(entry.path .. ': ' .. why) end
             v = good
         end
         wanted[#wanted + 1] = { entry, v }
@@ -486,7 +611,7 @@ elseif (command == 'set' or command == 'reset') and path and (arg[3] or command 
     for _, w in ipairs(wanted) do
         local entry, v, optional = table.unpack(w)
         if wrong[entry.path] or not same(before[entry.path], v) then
-            local result = edit(changed, entry, v)
+            local result = edit(changed, entry, v, before[entry.path])
             if result then
                 changed = result
                 before[entry.path] = v

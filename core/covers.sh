@@ -1,10 +1,12 @@
 #!/bin/sh
-# covers.sh recent KEEP | remember FILE KEEP | folder DIR
+# covers.sh recent KEEP | remember FILE KEEP [ALBUM] | folder DIR
 store="${XDG_CACHE_HOME:-${HOME:?}/.cache}/musicroom/covers"
 
 recent() {
     ls -t -- "$store" 2>/dev/null | grep -xE '[0-9a-f]{32}' | head -n "$1" | while IFS= read -r name; do
-        printf '%s\n' "$store/$name"
+        album=
+        [ -e "$store/$name.album" ] && IFS= read -r album < "$store/$name.album"
+        printf '%s\t%s\n' "$store/$name" "$album"
     done
 }
 
@@ -20,8 +22,9 @@ remember)
         part="$store/$sum.$$.part"
         cp -- "$2" "$part" && mv -- "$part" "$store/$sum" || exit 1
     fi
+    [ -z "$4" ] || { printf '%s' "$4" | tr '\n\t' '  '; echo; } > "$store/$sum.album"
     ls -t -- "$store" | grep -xE '[0-9a-f]{32}' | tail -n +"$(($3 + 1))" | while IFS= read -r old; do
-        rm -f -- "${store:?}/${old:?}"
+        rm -f -- "${store:?}/${old:?}" "${store:?}/${old:?}.album"
     done
     recent "$3"
     ;;

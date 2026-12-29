@@ -8,6 +8,7 @@ Page {
     readonly property bool boxed: (Hub.value("desk.crate") ?? true) && !(Hub.value("desk.place") === "left" && Hub.value("desk.pet") !== "none")
 
     readonly property bool drawn: Hub.value("covers.drawn") ?? false
+    readonly property var styles: [["painted", "Painted"], ["paper", "Cut paper"], ["comic", "Comic"], ["watercolour", "Watercolour"], ["woodcut", "Woodcut"], ["dots", "Screen print"], ["twotone", "Two-tone"], ["original", "As printed"]]
 
     function worn(v) {
         return v === 0 ? "brand new" : v < 0.4 ? "well kept" : v < 0.75 ? "often played" : "worn out";
@@ -100,17 +101,37 @@ Page {
             visible: active
             sourceComponent: Tiles {
                 path: "covers.style"
-                least: 150
-                most: 4
+                least: 130
+                most: 5
                 ratio: 1.3
-                options: [["painted", "Painted"], ["paper", "Cut paper"], ["comic", "Comic"], ["watercolour", "Watercolour"], ["woodcut", "Woodcut"], ["dots", "Screen print"], ["twotone", "Two-tone"], ["original", "As printed"]].map(o => ({
+                options: [["album", "Album decides"]].concat(root.styles).map(o => ({
                             value: o[0],
                             label: o[1]
                         }))
-                drawing: Proof {
-                    style: parent?.option.value ?? "painted"
+                drawing: Item {
+                    id: look
+                    readonly property string which: parent?.option.value ?? "painted"
+                    readonly property var parts: which === "album" ? ["painted", "comic", "woodcut"] : [which]
+                    Repeater {
+                        model: look.parts
+                        Proof {
+                            required property string modelData
+                            required property int index
+                            style: modelData
+                            from: index / look.parts.length
+                            share: 1 / look.parts.length
+                            x: index * (look.width + 3) / look.parts.length
+                            width: (look.width + 3) / look.parts.length - 3
+                            height: look.height
+                        }
+                    }
                 }
             }
+        }
+        Own {
+            field: "style"
+            options: root.styles
+            visible: root.drawn && Hub.value("covers.style") === "album"
         }
         Between {
             path: "covers.wear"

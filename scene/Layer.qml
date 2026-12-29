@@ -11,6 +11,7 @@ Item {
     property bool born: false
     readonly property Sheet front: firstInFront ? first : second
     readonly property Sheet back: firstInFront ? second : first
+    readonly property bool moving: wanted !== "" || swap.running
     readonly property bool ready: name === "" || front.sheet === name && front.status !== Image.Loading
 
     component Sheet: Image {

@@ -23,6 +23,7 @@ Singleton {
 
     function put(path, to) {
         look(path);
+        telly = path === "behaviour.videos" && to;
         store.set(path, to);
     }
 
@@ -44,26 +45,32 @@ Singleton {
             table: [960, 760, 1920, 620],
             sleeves: [720, 520, 900, 560],
             turntable: [1140, 790, 900, 480],
+            corner: [470, 500, 940, 720],
+            telly: [1080, 560, 1280, 960],
             words: [1330, 330, 760, 520]
         })
     property string spot: "all"
+    property bool telly: false
 
     function look(path) {
+        telly = false;
         const beside = value("desk.place") === "left" ? "left" : "right";
         const at = {
             "room": "window",
             "room.lamps": "lamps",
             "desk": beside,
             "desk.place": "table",
-            "desk.plant": "table",
+            "desk.corner": "corner",
             "desk.mug": "right",
             "desk.books": "right",
             "desk.crate": "left",
             "covers": "sleeves",
+            "covers.albums": spot,
             "covers.crate": "left",
             "covers.folder": "left",
             "covers.shuffle": "left",
             "turntable": "turntable",
+            "behaviour.videos": "telly",
             "text": "words"
         };
         spot = at[path] ?? at[path.split(".")[0]] ?? "all";
@@ -81,8 +88,30 @@ Singleton {
                 folder: "",
                 shuffle: "song"
             })
-        song: root.news.title ?? ""
-        playing: root.art
+        song: root.sleeved ? root.news.title : ""
+        playing: root.sleeved ? root.art : ""
+        album: root.record
+    }
+    readonly property alias moods: moods
+    Core.Moods {
+        id: moods
+        urls: (root.sleeved ? [root.art] : []).concat(library.previous, library.crate)
+        names: library.names
+        pins: root.pins
+    }
+    readonly property var pins: value("covers.albums") ?? ({})
+    readonly property string view: value("room.view") !== "album" ? value("room.view") ?? "lake" : moods.looks[art]?.view ?? "lake"
+
+    function pin(field, to) {
+        const all = Object.assign({}, pins), own = Object.assign({}, all[record]);
+        if (to === "album")
+            delete own[field];
+        else
+            own[field] = to;
+        delete all[record];
+        if (Object.keys(own).length > 0)
+            all[record] = own;
+        put("covers.albums", all);
     }
 
     // what is playing -------------------------------------------------------
@@ -104,7 +133,10 @@ Singleton {
         onTriggered: knock.running = true
     }
     readonly property bool music: (news.title ?? "") !== ""
+    readonly property bool video: news.video ?? false
+    readonly property bool sleeved: music && !video
     readonly property string art: news.art ?? ""
+    readonly property string record: news.record ?? ""
     FileView {
         id: bulletin
         path: Quickshell.env("XDG_RUNTIME_DIR") + "/musicroom.json"
@@ -131,7 +163,7 @@ Singleton {
         }
     }
 
-    readonly property var roomColors: ((values?.colour.source === "system" ? news.theme : news.colors) ?? []).map(c => Qt.color(c))
+    readonly property var roomColors: ((values?.colour.source === "system" || video || telly ? news.theme : news.colors) ?? []).map(c => Qt.color(c))
     readonly property var palette: Palette.build(roomColors, values?.colour.strength ?? 1)
     readonly property var tones: {
         const all = {};

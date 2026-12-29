@@ -12,13 +12,19 @@ Item {
     property bool drawn: false
     property string style: "painted"
     property var wear: [0, 0]
+    property var looks: ({})
+
+    readonly property var twos: Array.from({
+        length: 16
+    }, (_, i) => i < slots.count ? slots.itemAt(i)?.two ?? 0 : 0)
 
     component Face: Item {
         id: face
         required property int place
         property string url: ""
         readonly property var tones: url.startsWith("plain:") ? url.split(":").slice(1) : null
-        readonly property int status: url === "" ? Image.Null : tones ? Image.Ready : root.drawn && shot.status === Image.Ready ? tiny.status : shot.status
+        readonly property string look: root.style !== "album" ? root.style : tones ? "painted" : root.looks[url]?.style ?? ""
+        readonly property int status: url === "" ? Image.Null : tones ? Image.Ready : !root.drawn || shot.status !== Image.Ready ? shot.status : look === "" || tiny.status === Image.Null ? Image.Loading : tiny.status
         anchors.fill: parent
         opacity: 0
 
@@ -49,7 +55,7 @@ Item {
                 picture: shot
                 mark: tiny
                 tones: face.tones
-                style: root.style
+                style: face.look
                 wear: root.wear
                 place: face.place
                 cell: root.cell
@@ -58,6 +64,7 @@ Item {
     }
 
     Repeater {
+        id: slots
         model: 12
 
         Item {
@@ -69,6 +76,13 @@ Item {
             property bool born: false
             readonly property Face front: firstInFront ? first : second
             readonly property Face back: firstInFront ? second : first
+            property real two: root.drawn && front.look === "twotone" ? 1 : 0
+            Behavior on two {
+                NumberAnimation {
+                    duration: 1100
+                    easing.type: Easing.InOutQuad
+                }
+            }
 
             x: index % 4 * root.cell
             y: Math.floor(index / 4) * root.cell
@@ -109,6 +123,9 @@ Item {
                 firstInFront = !firstInFront;
                 front.z = 1;
                 back.z = 0;
+                const there = front.status === Image.Ready;
+                show.to = there ? 1 : 0;
+                hide.to = there ? back.opacity : 0;
                 fade.start();
             }
 
@@ -116,16 +133,16 @@ Item {
                 id: fade
                 ParallelAnimation {
                     NumberAnimation {
+                        id: show
                         target: slot.front
                         property: "opacity"
-                        to: slot.front.status === Image.Ready ? 1 : 0
                         duration: 1100
                         easing.type: Easing.InOutQuad
                     }
                     NumberAnimation {
+                        id: hide
                         target: slot.back
                         property: "opacity"
-                        to: slot.front.status === Image.Ready ? slot.back.opacity : 0
                         duration: 1100
                         easing.type: Easing.InOutQuad
                     }

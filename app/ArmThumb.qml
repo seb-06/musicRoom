@@ -7,7 +7,7 @@ Item {
 
     Thumb {
         anchors.fill: parent
-        sheets: ["table", "turntable-" + Hub.value("turntable.finish")]
+        sheets: ["table", "shade-turntable", "turntable-" + Hub.value("turntable.finish")]
         area: Qt.rect(1130, 566, 480, 331)
     }
     ShaderEffect {

@@ -9,6 +9,7 @@ Page {
 
     Group {
         title: "Finish"
+        note: Hub.value("behaviour.videos") ? "The television for videos gets the same one" : ""
         span: 2
         Tiles {
             path: "turntable.finish"
@@ -16,7 +17,7 @@ Page {
             options: [["walnut", "Walnut"], ["oak", "Oak"], ["white", "White lacquer"], ["black", "Black lacquer"]].map(o => ({
                         value: o[0],
                         label: o[1],
-                        sheets: ["table", "turntable-" + o[0]],
+                        sheets: ["table", "shade-turntable", "turntable-" + o[0]],
                         area: Qt.rect(676, 770, 392, 270)
                     }))
         }
@@ -77,6 +78,11 @@ Page {
             path: "turntable.remote"
             label: "Buttons and dials open the player"
             note: "Play, pause and skip on a small panel that goes away by itself"
+        }
+        Toggle {
+            path: "turntable.needle"
+            label: "The music waits for the needle"
+            note: "It stops when the arm lifts and starts when the needle lands. Only for what you click in the room"
         }
     }
 }

@@ -7,7 +7,7 @@ Page {
     readonly property string pet: Hub.value("desk.pet") ?? "none"
     readonly property var kind: Painted.data.pets[pet] ?? null
     readonly property bool aside: Hub.value("desk.place") === "left"
-    readonly property var back: ["view-" + (Hub.value("room.view") === "album" ? "lake" : Hub.value("room.view")), "window-" + Hub.value("room.window"), "table"]
+    readonly property var back: ["view-" + Hub.view, "window-" + Hub.value("room.window"), "table"]
     readonly property var names: ({
             tabby: "Tabby",
             black: "Black",
@@ -28,6 +28,11 @@ Page {
         return coats.includes(now) ? now : coats[0];
     }
 
+    function whole(pet, coat) {
+        const body = "pet-" + pet + "-" + coat + "-right";
+        return [body, body + "-ear"].filter(n => n in Painted.data.layers);
+    }
+
     section: "desk"
     title: "Pets and table"
     note: "Who sleeps next to the turntable, and what else stands there"
@@ -41,7 +46,7 @@ Page {
             options: [["cat", "Cat"], ["dachshund", "Dachshund"], ["corgi", "Corgi"], ["rabbit", "Rabbit"], ["hedgehog", "Hedgehog"], ["none", "Nobody"]].map(o => ({
                         value: o[0],
                         label: o[1],
-                        sheets: root.back.concat(o[0] === "none" || Painted.data.pets[o[0]].small ? ["books"] : [], o[0] === "none" ? [] : ["pet-" + o[0] + "-" + root.coat(o[0]) + "-right"]),
+                        sheets: root.back.concat(o[0] === "none" || Painted.data.pets[o[0]].small ? ["books"] : [], o[0] === "none" ? [] : root.whole(o[0], root.coat(o[0]))),
                         area: Qt.rect(1440, 530, 480, 331)
                     }))
         }
@@ -60,7 +65,7 @@ Page {
                 return {
                     value: c,
                     label: root.names[c],
-                    sheets: root.back.concat(root.kind.small ? ["books"] : [], ["pet-" + root.pet + "-" + c + "-right"]),
+                    sheets: root.back.concat(root.kind.small ? ["books"] : [], root.whole(root.pet, c)),
                     area: Qt.rect(box[0] - 14, box[1] + box[3] / 2 - w / 2.4, w, w / 1.2)
                 };
             })
@@ -83,26 +88,33 @@ Page {
         }
     }
     Group {
+        title: "In the corner"
+        span: 2
+        Tiles {
+            path: "desk.corner"
+            least: 130
+            options: [["plant", "Plant"], ["lamp", "Desk lamp"], ["sphere", "RGB sphere"], ["none", "Nothing"]].map(o => ({
+                        value: o[0],
+                        label: o[1],
+                        sheets: root.back.concat(o[0] === "none" ? [] : ["corner-" + o[0]]),
+                        area: Qt.rect(0, 132, 800, 552)
+                    }))
+        }
+    }
+    Group {
         title: "On the table"
         note: "Click to put something away or bring it back"
         span: 2
         Grid {
             id: things
             width: parent.width
-            readonly property int across: width > 620 ? 4 : 2
+            readonly property int across: 3
             readonly property real cell: Math.min(210, (width - 16 * (across - 1)) / across)
             columns: across
             columnSpacing: 16
             rowSpacing: 14
             Repeater {
                 model: [
-                    {
-                        path: "desk.plant",
-                        label: "Plant",
-                        sheets: root.back.concat(["plant"]),
-                        area: Qt.rect(0, 190, 720, 497),
-                        gone: ""
-                    },
                     {
                         path: "desk.mug",
                         label: "Coffee",

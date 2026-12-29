@@ -1,6 +1,6 @@
 import math
 
-from . import canvas
+from . import canvas, plant
 from .canvas import *
 
 FRONT, BACK = -41.0, 35.0
@@ -86,7 +86,15 @@ def table():
     for x in (300, 960, 1620):
         stroke(line((x, edge + 16), (x, 1080)), wood(.07), 4)
         stroke(line((x + 4, edge + 18), (x + 4, 1080)), wood(.24), 1.4)
+
+
+def shade_turntable():
     shadow([(LEFT - 5, 0, NEAR - 5), (RIGHT - 1, 0, NEAR - 4), (RIGHT + 1, 0, FAR), (LEFT - 4, 0, FAR)], .62, 6)
+
+
+def shade_tv():
+    x0, x1, _, _, z0, z1 = CASE
+    shadow([(x0 - 4, 0, z0 - 5), (x1 - 1, 0, z0 - 4), (x1 + 1, 0, z1), (x0 - 3, 0, z1)], .62, 6)
 
 
 # lamps
@@ -152,7 +160,7 @@ def sleeves(count):
 TX, DECK = 10.5, 8.2
 LEFT, RIGHT, NEAR, FAR = TX - 24, TX + 24, -19.0, 18.5
 SPINDLE = (TX - 5.0, 11.4, 0.4)
-RADIUS = 15.2
+RADIUS, PLATTER = 15.2, 15.7
 PIVOT = (TX + 18.0, 10.6)
 DIAL = (LEFT + 5.2, NEAR + 5.0)
 BUTTONS = (LEFT + 9.4, LEFT + 12.0)
@@ -169,6 +177,49 @@ def grain(r, count, along, across, tones, wide):
     for _ in range(count):
         at, start, length = r.uniform(*across), r.uniform(along[0] - 4, along[1] - 3), r.uniform(4, 22)
         yield [(start + length * i / 6, at + .09 * math.sin(i * 1.3 + at * 3)) for i in range(7)], r.choice(tones), r.uniform(*wide)
+
+
+def shine(angle, contrast=1.0, soft=1.0):
+    """how bright turned metal looks, by the direction it faces, in degrees; 270 is towards us"""
+    tone, warm = .40, .03
+    for at, wide, more, heat in ((200, 9, .20, .03), (216, 5, .34, .05), (236, 16, -.12, 0), (262, 13, .13, .06), (284, 7, -.10, .02), (306, 11, .30, .30), (318, 5.5, .32, .50), (334, 7, -.06, .10), (348, 6, .16, .26), (20, 16, .22, .16), (60, 14, -.12, 0), (100, 18, .10, .05), (140, 13, .30, .08), (172, 12, -.12, 0)):
+        k = math.exp(-(((angle - at + 180) % 360 - 180) / (wide * soft)) ** 2) / soft ** .5
+        tone += more * k * contrast
+        warm += heat * k
+    return min(1, max(.10, tone)), min(1, warm)
+
+
+def platter():
+    x, _, z = SPINDLE
+    low, high = DECK + .30, SPINDLE[1] - .20
+    point = lambda y, r, a: P(x + r * math.cos(math.radians(a)), y, z + r * math.sin(math.radians(a)))
+
+    def band(y0, y1, r, dark=0.0, contrast=1.0):
+        up, down = [point(y1, r, a) for a in np.linspace(180, 360, 100)], [point(y0, r, a) for a in np.linspace(360, 180, 100)]
+        steps = []
+        for a in np.linspace(180, 360, 91):
+            tone, warm = shine(a, contrast)
+            steps.append(((1 - math.cos(math.radians(a - 180))) / 2, (max(.05, tone + dark), warm, .05)))
+        fill(poly(up + down), lin(up[0][0], 0, up[-1][0], 0, *steps))
+
+    def turned(y, r, paint, width):
+        stroke(curve([point(y, r, a) for a in np.linspace(181, 359, 80)]), paint, width, False)
+    fill(circ(x, low, z, PLATTER), (.16, 0, .1))
+    band(low, high, PLATTER, .02, .80)
+    r = rng(14)
+    for _ in range(46):
+        y, a, wide = r.uniform(low + .45, high - .55), r.uniform(182, 340), r.uniform(12, 70)
+        stroke(curve([point(y, PLATTER, k) for k in np.linspace(a, min(358, a + wide), 24)]), ((.95, .30, 0) if r.random() < .5 else (.10, 0, .1)) + (r.uniform(.05, .14),), r.uniform(.6, 1.1), False)
+    band(high - .46, high, PLATTER, .16, 1.15)
+    band(low, low + .34, PLATTER, .04, 1.05)
+    for y, paint, width in ((high - .50, (.08, 0, .1, .75), 2.0), (high - .62, (.96, .30, 0, .30), 1.1), (low + .38, (.08, 0, .1, .60), 1.7), (low + .26, (.96, .30, 0, .30), 1.0), (low + .02, (.05, 0, .1, .55), 1.6)):
+        turned(y, PLATTER, paint, width)
+    for a in range(360):
+        tone, warm = shine(a, .95, 1.9)
+        part = [point(high, PLATTER, k) for k in (a - .3, a + .5, a + 1.3)] + [point(high, 15.2, k) for k in (a + 1.3, a + .5, a - .3)]
+        fill(poly(part), (min(1, tone + .20), warm, 0))
+    stroke(circ(x, high, z, PLATTER), (.98, .40, 0, .55), 1.1, False)
+    fill(circ(x, high + .1, z, 15.35), (.10, 0, 0))
 
 
 def turntable(finish):
@@ -222,16 +273,7 @@ def turntable(finish):
     rx, ry, rz = SPINDLE
     for i in range(5):
         fill(circ(rx - 1.4 + i * .25, DECK + .02, rz - 1.6 + i * .2, 16.6 - i * .25), (.08, 0, .2, .16))
-    for k in range(12):
-        fill(circ(rx, DECK + .3 + (ry - DECK - .5) * k / 11, rz, 15.7), (.36, .02, .05))
-    arc = lambda y, r, a0, a1, n=90: [P(rx + r * math.cos(a), y, rz + r * math.sin(a)) for a in np.linspace(a0, a1, n)]
-    upper, lower = arc(ry - .2, 15.7, math.pi, 2 * math.pi), arc(DECK + .3, 15.7, 2 * math.pi, math.pi)
-    fill(poly(upper + lower), lin(upper[0][0], 0, upper[-1][0], 0, (0, (.30, 0, .05)), (.16, (.62, .04, 0)), (.30, (.36, 0, .05)), (.62, (.50, .15, 0)), (.80, (.90, .55, 0)), (.90, (.62, .40, 0)), (1, (.36, .1, 0))))
-    for a in np.linspace(math.pi * 1.02, math.pi * 1.98, 74):
-        x, y = P(rx + 15.7 * math.cos(a), DECK + 1.1, rz + 15.7 * math.sin(a))
-        fill(ell(x, y, 2.3, 1.7), (.16, 0, .1, .8))
-    fill(circ(rx, ry - .2, rz, 15.7), (.66, .12, 0))
-    fill(circ(rx, ry - .1, rz, 15.35), (.10, 0, 0))
+    platter()
 
     metal = (.24, .03, .1) if finish != 'white' else (.56, .06, .05)
     px, pz = PIVOT
@@ -338,47 +380,188 @@ def books():
     book(44, 65, 2.6, 4.7, 9, 25, (.48, .50, .1), (.56, .52, .1))
 
 
-# plant
+# desk lamp
+
+HEAD, AIMED = P(-47.5, 43.0, 19.5), math.radians(50)
+SHADE = 112.0
 
 
-def plant():
-    def leaf(x, y, length, ang, tone, g):
-        half = [(0, 0), (.20, -.10), (.42, -.06), (.52, .16), (.50, .40), (.38, .64), (.20, .84), (0, 1.0)]
+def cable(x, z):
+    """off to the left, so that nothing has to stand in front of it"""
+    lead = [P(x + dx, .1, z + dz) for dx, dz in ((-1, 5), (-8, 8.5), (-13, 7), (-19, 9.5), (-26, 9))]
+    stroke(curve([(px - 1, py + 3) for px, py in lead]), wood(.05) + (.35,), 5)
+    stroke(curve(lead), (.13, 0, .15), 4)
+    stroke(curve([(px, py - 1.1) for px, py in lead]), (.40, .10, .1, .7), 1.1)
 
-        def at(t):
-            i = min(int(t * 7), 6)
-            k = t * 7 - i
-            a, b = half[i], half[i + 1]
-            k = k * k * (3 - 2 * k) * .4 + k * .6
-            return lerp(a[0], b[0], k), lerp(a[1], b[1], k)
 
-        def side(sign):
-            pts = []
-            for i in range(45):
-                t = i / 44
-                px, py = at(t)
-                cut = max(0, 1 - min(abs(t - c) for c in (.40, .53, .66, .79)) / .030) * .60 if .3 < t < .9 else 0
-                pts.append((sign * px * (1 - cut), py - cut * .10))
-            return pts
-        ca, sa = math.cos(ang), math.sin(ang)
-        tr = lambda p: (x + length * (p[0] * ca - p[1] * sa), y + length * (p[0] * sa + p[1] * ca))
-        fill(poly([tr(p) for p in side(1) + side(-1)[::-1]]), (tone, g, 0))
-        fill(poly([tr(p) for p in side(1)] + [tr((0, 0))]), (tone + .055, min(1, g * 1.5 + .02), 0))
-        stroke(line(tr((0, 0)), tr((0, .96))), (tone + .16, g, 0, .9), 1.8)
-        for t in (.18, .34, .50, .66):
-            for s in (-1, 1):
-                stroke(line(tr((0, t)), tr((s * .30 * (1.1 - t * .5), t + .16))), (tone + .11, g, 0, .55), 1.1)
-    x, y = P(-55, 0, 20)
-    fill(ell(x, y - 4, 118, 26), wood(.05) + (.5,))
-    stems = [(-150, -250, 150, 1.2, .17), (-88, -372, 165, .55, .20), (12, -430, 160, -.1, .19), (118, -352, 158, -.62, .23), (156, -236, 138, -1.15, .25),
-             (-190, -150, 120, 1.55, .15), (70, -262, 138, -.42, .27), (-40, -268, 142, .32, .25), (-96, -140, 104, .95, .24)]
-    for dx, dy, length, a, t in stems:
-        stroke(curve([(x + dx * .08, y - 92), (x + dx * .35, y - 110 + dy * .55), (x + dx, y - 110 + dy)]), (.20, .02, 0), 5)
-    for dx, dy, length, a, t in stems:
-        leaf(x + dx, y - 110 + dy, length, a, t, .02 + max(0, dx) / 900)
-    fill(poly([(x - 74, y - 104), (x + 74, y - 104), (x + 56, y + 4), (x - 56, y + 4)]), lin(x - 74, 0, x + 74, 0, (0, wood(.26, .18)), (.6, wood(.40, .40)), (1, wood(.52, .55))))
-    fill(poly([(x - 81, y - 118), (x + 81, y - 118), (x + 79, y - 92), (x - 79, y - 92)]), lin(x - 80, 0, x + 80, 0, (0, wood(.32, .22)), (1, wood(.62, .6))))
-    fill(ell(x, y - 117, 81, 10), wood(.10))
+def desk_lamp():
+    x, z = -57.0, 20.0
+    metal, shine = (.15, 0, .15), (.44, .22, .1)
+
+    def paint(up, left, right):
+        t = lambda tone, warm: (min(1, max(.03, tone + .10 * up)), warm, .15)
+        return lin(left, 0, right, 0, (0, t(.07, 0)), (.30, t(.12, .01)), (.64, t(.18, .03)), (.82, t(.34, .16)), (.93, t(.24, .08)), (1, t(.12, .02)))
+    cable(x, z)
+    cx, cy, rx, ry = hoop(x, 0, z, 8.6)
+    fill(ell(cx - 10, cy + 5, rx * 1.10, ry * 1.17), wood(.05) + (.44,))
+    fill(ell(*hoop(x, .1, z, 8.2)), (.03, 0, .2))
+    lathe(x, z, [(.3, 8.1), (.45, 8.5)] + round_off(1.9, 8.6, .8, 14), paint, lin(cx - rx, 0, cx + rx, 0, (0, (.15, .01, .15)), (.55, (.20, .04, .15)), (1, (.30, .13, .12))))
+    stroke(curve(bow(hoop(x, 1.9, z, 7.8), 8, 172)), (.46, .24, .1, .75), 1.4)
+    lathe(x, z, [(1.9, 2.5), (2.2, 2.3)] + round_off(3.4, 2.2, .7, 10), paint, (.24, .06, .15))
+    foot, knee, neck = hoop(x, 3.4, z, 1)[:2], P(-64.5, 25.5, 20.0), HEAD
+
+    def arm(a, b, gap):
+        dx, dy = b[0] - a[0], b[1] - a[1]
+        d = math.hypot(dx, dy)
+        nx, ny = -dy / d * gap, dx / d * gap
+        for s in (-1, 1):
+            p, q = (a[0] + nx * s, a[1] + ny * s), (b[0] + nx * s, b[1] + ny * s)
+            stroke(line(p, q), metal, 6.5)
+            stroke(line((p[0] - 1.2 * s * nx / gap, p[1] - 1.2), (q[0] - 1.2 * s * nx / gap, q[1] - 1.2)), shine + (.8,), 1.6)
+        coil = [(a[0] + dx * (.12 + .26 * i / 22) + nx * 1.1 * (-1) ** i, a[1] + dy * (.12 + .26 * i / 22) + ny * 1.1 * (-1) ** i) for i in range(23)]
+        stroke(line(*coil), (.36, .12, .1), 2.2)
+    arm(foot, knee, 6.0)
+    arm(knee, neck, 5.4)
+    for (cx, cy), r in ((foot, 11), (knee, 13)):
+        fill(ell(cx, cy, r, r), metal)
+        fill(ell(cx, cy, r * .52, r * .52), (.58, .7, .05))
+
+    c, s = math.cos(AIMED), math.sin(AIMED)
+    at = lambda along, across: (neck[0] + along * c - across * s, neck[1] + along * s + across * c)
+    mouth = at(SHADE, 0)
+    rim = lambda grow: ell(*mouth, 19 + grow * .5, 66 + grow, AIMED)
+    side = [(-20, 13), (-12, 19), (6, 23), (22, 30), (52, 50), (88, 62), (SHADE, 66)]
+    fill(rim(0), (.40, .95, 0))
+    fill(poly(spline([at(a, -w) for a, w in side]) + spline([at(a, w) for a, w in side])[::-1]), lin(*at(40, 62), *at(40, -62), (0, (.30, .92, 0)), (.35, (.44, .95, 0)), (.72, (.60, .95, 0)), (1, (.74, .92, 0))))
+    fill(poly(spline([at(a, -w) for a, w in side[:3]]) + spline([at(a, w) for a, w in side[:3]])[::-1]), lin(*at(0, 23), *at(0, -23), (0, (.12, 0, .1)), (1, (.40, .25, .1))))
+    stroke(curve([at(a, -w * .93) for a, w in side[2:]]), (.92, .85, 0, .75), 2.6)
+    fill(rim(0), (.30, .95, 0))
+    fill(rim(-5), rad(*mouth, 60, (0, (1, 1, 0)), (.55, (.96, 1, 0)), (1, (.80, 1, 0))), mark=GLOBE)
+
+
+# glowing globe
+
+BASE = (-56.6, 20.0)
+SEAT, GLASS = (3.5, 5.3), 10.8
+BALL, ROUND = (lambda h: (h[:2], h[2]))(hoop(BASE[0], SEAT[0] + math.sqrt(GLASS ** 2 - SEAT[1] ** 2), BASE[1], GLASS))
+
+
+def globe():
+    x, z = BASE
+
+    def matt(dark):
+        def paint(up, left, right):
+            t = lambda tone, warm: (min(1, max(.04, tone + dark + .14 * up)), warm, .12)
+            return lin(left, 0, right, 0, (0, t(.30, .02)), (.12, t(.38, .03)), (.50, t(.54, .06)), (.76, t(.70, .16)), (.90, t(.62, .12)), (1, t(.44, .06)))
+        return paint
+    cable(x, z)
+    cx, cy, rx, ry = hoop(x, 0, z, 7.6)
+    fill(ell(cx - 9, cy + 5, rx * 1.10, ry * 1.16), wood(.05) + (.44,))
+    fill(ell(*hoop(x, .15, z, 6.7)), (.06, 0, .2))
+    lathe(x, z, [(.35, 6.6), (.5, 6.95), (.85, 7.2)] + round_off(3.6, 7.2, .85, 16), matt(0), (.80, .20, .1))
+    fill(ell(*hoop(x, 3.6, z, SEAT[1] + .35)), (.98, 1, 0))
+    cx, cy, rx, ry = hoop(x, 1.75, z, 7.2)
+    px, py = cx + rx * math.cos(math.radians(62)), cy + ry * math.sin(math.radians(62))
+    stroke(ell(px, py, 5.2, 4.8), (.26, .02, .1, .8), 1.5)
+    fill(ell(px, py, 1.6, 1.5), (.98, 1, 0))
+    fill(ell(*BALL, ROUND, ROUND), rad(BALL[0], BALL[1] + ROUND * .2, ROUND * 1.2, (0, (1, 1, 0)), (.6, (.88, 1, 0)), (1, (.50, .8, 0))), mark=GLOBE)
+
+
+# small television
+
+CASE = (-14.0, 30.5, 3.4, 31.6, -12.0, 8.0)
+TUBE = (-11.5, 18.5, 6.2, 28.7)
+BULGE = 0.14
+
+
+def upright(x0, x1, y0, y1, z, r, n=10):
+    pts = []
+    for cx, cy, a0 in ((x1 - r, y1 - r, 0), (x0 + r, y1 - r, 90), (x0 + r, y0 + r, 180), (x1 - r, y0 + r, 270)):
+        for i in range(n + 1):
+            a = math.radians(a0 + 90 * i / n)
+            pts.append((cx + r * math.cos(a), cy + r * math.sin(a), z))
+    return pts
+
+
+def tube_corners():
+    x0, x1, y0, y1 = TUBE
+    return [(x0, y1, CASE[4]), (x1, y1, CASE[4]), (x1, y0, CASE[4]), (x0, y0, CASE[4])]
+
+
+def television(finish):
+    style = FINISH[finish]
+    x0, x1, y0, y1, z0, z1 = CASE
+    a, b, c = style['front']
+    wooden = style.get('grain')
+    leg, shine = (wood(.24, .06), wood(.50, .28)) if wooden else ((.12, 0, .15), (.42, .24, .1))
+    for x, lean, z in ((x0 + 6, -2.0, z1 - 2), (x1 - 6, 2.0, z1 - 2), (x0 + 5, -2.4, z0 + 3), (x1 - 5, 2.4, z0 + 3)):
+        top, low = P(x, y0 + 1, z), P(x + lean, 0, z)
+        fill(poly([(top[0] - 13, top[1]), (top[0] + 13, top[1]), (low[0] + 7, low[1]), (low[0] - 7, low[1])]), leg)
+        stroke(line((top[0] + 8, top[1]), (low[0] + 4, low[1])), shine + (.8,), 2.4)
+
+    front, back = upright(x0, x1, y0, y1, z0, 3.4), upright(x0 + 1.2, x1 - 1.2, y0 + 1, y1 - .6, z1, 3.0)
+    roof = style['top'] if not wooden else style['frame']
+    body = hull([P(*q) for q in front + back])
+    mast = (8.1, y1 - .5, 1.0)
+    fill(poly(body), lin(*P(x0, y1, z1), *P(x1, y1, z0), (0, (roof[0][0] * .82,) + roof[0][1:]), (.5, roof[1]), (1, roof[2])))
+    with clip(poly(body)):
+        if wooden:
+            r, dark, pale = rng(31), max(.05, roof[1][0] - .13), min(1, roof[1][0] + .15)
+            for pts, tone, w in grain(r, 90, (x0, x1), (z0, z1), (dark, dark + .04, pale), (.8, 1.8)):
+                stroke(curve([P(u, y1, v) for u, v in pts]), wood(tone, .10) + (.5,), w)
+        edge = [P(*q) for q in upright(x0, x1, y0, y1, z0 + .9, 3.4)]
+        stroke(poly(edge), (.05, 0, .2, .35), 5)
+    fill(P3([(mast[0] - .8 + 4.9 * math.cos(a), y1, mast[2] - 1.2 + 4.2 * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 60, endpoint=False)]), wood(.04) + (.35,))
+
+    face = P3(front)
+    fill(face, lin(*P(x0, 0, z0), *P(x1, 0, z0), (0, (a[0] * .82,) + a[1:]), (.3, b), (1, c)))
+    with clip(face):
+        if wooden:
+            r = rng(12)
+            for _ in range(130):
+                y, x, length = r.uniform(y0, y1), r.uniform(x0 - 4, x1 - 5), r.uniform(5, 26)
+                stroke(curve([P(x + length * i / 6, y + .09 * math.sin(i + x), z0) for i in range(7)]), (max(.05, b[0] + r.choice((-.16, -.12, .18))), .1, 1, .45), r.uniform(.8, 2.2))
+        low = P(0, y0, z0)[1]
+        fill(rect(P(x0, y0, z0)[0] - 30, low - 34, 900, 40), lin(0, low - 34, 0, low, (0, wood(.03) + (0,)), (1, wood(.03) + (.45,))))
+    stroke(poly([P(*q) for q in front]), style['rim'] + (.72,), 2)
+
+    tx0, tx1, ty0, ty1 = TUBE
+    plate = (.13, 0, .1) if finish != 'black' else (.24, .05, .1)
+    lit = (min(1, plate[0] + .32), .20, .1)
+    outer = upright(tx0 - 1.3, x1 - 1.3, ty0 - 1.2, ty1 + 1.3, z0, 2.6)
+    fill(P3([(q[0] - .15, q[1] + .18, z0) for q in upright(tx0 - 1.45, x1 - 1.15, ty0 - 1.35, ty1 + 1.45, z0, 2.7)]), wood(.03) + (.7,))
+    fill(P3(outer), lin(*P(tx0, ty1, z0), *P(x1, ty0, z0), (0, plate), (.6, (plate[0] + .05, .03, .1)), (1, (plate[0] + .11, .08, .1))))
+    stroke(P3(upright(tx0 - 1.2, x1 - 1.4, ty0 - 1.1, ty1 + 1.2, z0, 2.5)), lit + (.55,), 1.4)
+    fill(P3(upright(tx0 - .55, tx1 + .55, ty0 - .5, ty1 + .5, z0, 3.1)), (.03, 0, .1))
+    stroke(P3(upright(tx0 - .55, tx1 + .55, ty0 - .5, ty1 + .5, z0, 3.1)), lit + (.6,), 1.8)
+    fill(P3(upright(tx0, tx1, ty0, ty1, z0, 2.8)), (.09, 0, 0))
+
+    px, dial = (tx1 + x1) / 2 - .4, lambda x, y, r: [(x + r * math.cos(t), y + r * math.sin(t), z0) for t in np.linspace(0, 2 * math.pi, 60, endpoint=False)]
+    for y, r, turn in ((25.4, 2.7, 58), (18.6, 2.7, -28)):
+        fill(P3(dial(px - .25, y - .55, r + .35)), (.02, 0, .1, .6))
+        fill(P3(dial(px, y, r + .30)), (.32, .06, .1))
+        for k in range(12):
+            t = math.radians(k * 30)
+            stroke(line(P(px + (r + .05) * math.cos(t), y + (r + .05) * math.sin(t), z0), P(px + (r + .28) * math.cos(t), y + (r + .28) * math.sin(t), z0)), (.86, .4, .1, .8), 1.5)
+        for k in range(6):
+            fill(P3([(q[0] - .05 * k * .2, q[1] + .09 * k, z0) for q in dial(px, y - .1, r - .25)]), (.36 + .02 * k, .05, .1))
+        fill(P3([(q[0], q[1] + .5, z0) for q in dial(px, y - .1, r - .25)]), lin(*P(px - r, y, z0), *P(px + r, y, z0), (0, (.50, .08, .1)), (1, (.84, .36, .05))))
+        t = math.radians(turn)
+        stroke(line(P(px + .5 * math.cos(t), y + .4 + .5 * math.sin(t), z0), P(px + (r - .7) * math.cos(t), y + .4 + (r - .7) * math.sin(t), z0)), (.14, 0, .1), 5)
+    for k in range(6):
+        y = 7.6 + k * 1.05
+        stroke(line(P(px - 2.7, y, z0), P(px + 2.7, y, z0)), (.02, 0, .1), 6)
+        stroke(line(P(px - 2.7, y - .22, z0), P(px + 2.7, y - .22, z0)), lit + (.4,), 1.2)
+    fill(ell(*P(px + 2.2, 14.6, z0), 4.6, 4.2), (.95, 1, 0))
+
+    bx, by = P(*mast)
+    for side, tip in ((-1, (-208, -268)), (1, (150, -302))):
+        end = bx + tip[0], by - 20 + tip[1]
+        stroke(line((bx + side * 9, by - 18), end), (.20, .02, .1), 5.4)
+        stroke(line((bx + side * 9 + 1.2, by - 19), (end[0] + 1.2, end[1])), (.74, .42, .05), 1.8)
+        stroke(line((bx + side * 9, by - 18), (bx + side * 9 + (end[0] - bx - side * 9) * .42, by - 18 + (end[1] - by + 18) * .42)), (.30, .06, .1), 7.6)
+        fill(ell(*end, 6.4, 6.4), (.72, .95, 0))
+    dome(mast[0], y1, mast[2], 3.6, 1.9, (.10, 0, .1), (.24, .06, .1), (.50, .28, .1))
 
 
 # record crate
@@ -402,38 +585,86 @@ def crate_records():
 TONES = ((.40, .06), (.62, .55), (.30, .02), (.70, .14), (.46, .50), (.24, 0), (.54, .10), (.36, .42))
 
 
+def plank(at, long, high, tones, r, count, turn=lin):
+    """one board: at(u, v) places a point of it, u runs with the grain"""
+    face = [at(0, 0), at(long, 0), at(long, high), at(0, high)]
+    fill(poly(face), turn(*at(0, 0), *at(long, 0), (0, tones[0]), (.55, tones[1]), (1, tones[2])))
+    tone, warm = tones[1][0], tones[1][1]
+    with clip(poly(face)):
+        knot = (long * r.uniform(.25, .75), high * r.uniform(.35, .65))
+        push = lambda u, v: v + (.42 if v >= knot[1] else -.42) * math.exp(-((u - knot[0]) / 1.5) ** 2 - ((v - knot[1]) / .9) ** 2)
+        for _ in range(count):
+            v, start, length = r.uniform(.05, high - .05), r.uniform(-4, long - 3), r.uniform(4, 17)
+            pts = [at(u, push(u, v) + .07 * math.sin(i * .9 + v * 4)) for i, u in ((i, start + length * i / 12) for i in range(13))]
+            pale = r.random() < .36
+            stroke(curve(pts), (min(1, max(.05, tone + (.17 if pale else -r.uniform(.10, .15)))), warm if pale else .06, 1, r.uniform(.30, .52)), r.uniform(.8, 2.2), False)
+        for k, dark in ((1.0, .30), (.62, .40), (.30, .55)):
+            ring = [at(knot[0] + .62 * k * math.cos(a), knot[1] + .30 * k * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 24, endpoint=False)]
+            fill(smooth(ring), wood(max(.05, tone - .20), .04) + (dark,), False)
+        edge = [at(0, 0), at(long, 0), at(long, .55), at(0, .55)]
+        (x0, y0), (x1, y1) = at(long / 2, .55), at(long / 2, 0)
+        fill(poly(edge), lin(x0, y0, x1, y1, (0, wood(.04) + (0,)), (1, wood(.04) + (.38,))), False)
+
+
 def crate_back():
     x0, x1, z0, z1 = CRATE
     shadow([(x0 - 3, 0, z0 - 3), (x1 + 3, 0, z0 - 3), (x1 + 1, 0, z1), (x0, 0, z1)], .55, 5)
-    fill(P3([(x0, 0, z1), (x1, 0, z1), (x1, 9, z1), (x0, 9, z1)]), wood(.16))
     fill(P3([(x0, 0, z0), (x1, 0, z0), (x1, 9, z1), (x0, 9, z1)]), wood(.05))
+    r = rng(31)
+    for y0, y1 in BOARDS:
+        plank(lambda u, v: P(x0 + u, y0 + v, z1), x1 - x0, y1 - y0, (wood(.13, .02), wood(.16, .03), wood(.20, .05)), r, 14)
+    fill(P3([(x0, BOARDS[1][1], z1), (x1, BOARDS[1][1], z1), (x1, BOARDS[1][1], z1 + THICK), (x0, BOARDS[1][1], z1 + THICK)]), lin(*P(x0, 9, z1), *P(x1, 9, z1), (0, wood(.34, .10)), (1, wood(.52, .24))))
+
+
+BOARDS, THICK = ((.2, 4.4), (4.95, 9.3)), .95
 
 
 def crate():
-    r = rng(22)
     x0, x1, z0, z1 = CRATE
-    for k in range(2):
-        y0, y1 = k * 4.7 + .2, k * 4.7 + 4.3
-        fill(P3([(x1, y0, z0), (x1, y0, z1), (x1, y1, z1), (x1, y1, z0)]), lin(*P(x1, y0, z0), *P(x1, y0, z1), (0, wood(.44, .24)), (1, wood(.34, .16))))
-        fill(P3([(x1, y1, z0), (x1, y1, z1), (x1 - .8, y1, z1), (x1 - .8, y1, z0)]), wood(.56, .22))
-        face = [(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]
-        fill(P3(face), lin(*P(*face[0]), *P(*face[1]), (0, wood(.24, .02)), (1, wood(.36, .14))))
-        for _ in range(12):
-            y, x, length = r.uniform(y0 + .4, y1 - .4), r.uniform(x0 + .5, x1 - 8), r.uniform(3, 7.5)
-            stroke(line(P(x, y, z0), P(x + length, y + .1, z0)), wood(r.choice((.18, .46))) + (.5,), 1.2)
-        stroke(line(P(*face[3]), P(*face[2])), wood(.52, .16), 1.8)
-    for x in (x0 + 1.1, x1 - 1.1):
-        for k in range(2):
-            for dy in (1.3, 3.1):
-                fill(ell(*P(x, k * 4.7 + dy, z0), 2.2, 2.2), (.10, 0, .4))
+    r = rng(22)
+    inner = P3([(x1, .2, z0), (x1, .2, z1), (x1, 9.2, z1), (x1, 9.2, z0)])
+    fill(inner, wood(.06))
+    fill(P3([(x0, .2, z0), (x1, .2, z0), (x1, 9.2, z0), (x0, 9.2, z0)]), wood(.05))
+    for y0, y1 in BOARDS:
+        high = y1 - y0
+        plank(lambda u, v: P(x1, y0 + v, z0 + u), z1 - z0 + THICK, high, (wood(.47, .28), wood(.41, .22), wood(.33, .15)), r, 46)
+        top = [(x1, y1, z0), (x1, y1, z1 + THICK), (x1 - THICK, y1, z1 + THICK), (x1 - THICK, y1, z0)]
+        fill(P3(top), lin(*P(*top[0]), *P(*top[1]), (0, wood(.66, .36)), (1, wood(.48, .22))))
+        with clip(P3(top)):
+            for _ in range(16):
+                off, start = r.uniform(.1, THICK - .1), r.uniform(z0, z1 - 4)
+                stroke(line(P(x1 - off, y1, start), P(x1 - off + r.uniform(-.05, .05), y1, start + r.uniform(3, 9))), wood(r.choice((.36, .42, .74)), .16) + (.5,), r.uniform(.8, 1.7), False)
+        end = [(x1, y0, z0), (x1, y0, z0 + THICK), (x1, y1, z0 + THICK), (x1, y1, z0)]
+        fill(P3(end), wood(.36, .16))
+        with clip(P3(end)):
+            for k in range(1, 9):
+                ring = [(x1, y0 - .8 + .62 * k * math.sin(a), z0 + THICK * .5 + .62 * k * math.cos(a)) for a in np.linspace(.2, math.pi - .2, 20)]
+                stroke(curve([P(*q) for q in ring]), wood(.22, .06) + (.55,), 1.2, False)
+        stroke(line(P(x1, y0, z0 + THICK), P(x1, y1, z0 + THICK)), wood(.14, .03) + (.75,), 1.5, False)
+        plank(lambda u, v: P(x0 + u, y0 + v, z0), x1 - x0, high, (wood(.25, .05), wood(.33, .12), wood(.43, .22)), r, 52)
+        lip = [(x0, y1, z0), (x1, y1, z0), (x1, y1, z0 + THICK), (x0, y1, z0 + THICK)]
+        fill(P3(lip), lin(*P(*lip[0]), *P(*lip[1]), (0, wood(.44, .14)), (1, wood(.64, .32))))
+        with clip(P3(lip)):
+            for _ in range(16):
+                off, start = r.uniform(.1, THICK - .1), r.uniform(x0, x1 - 4)
+                stroke(line(P(start, y1, z0 + off), P(start + r.uniform(4, 11), y1, z0 + off)), wood(r.choice((.30, .36, .70)), .14) + (.5,), r.uniform(.8, 1.7), False)
+        stroke(line(P(x0, y1, z0), P(x1, y1, z0)), wood(.72, .36), 1.5, False)
+        stroke(line(P(x1, y1, z0), P(x1, y1, z1 + THICK)), wood(.80, .44), 1.5, False)
+        stroke(line(P(x1, y0 + .1, z0), P(x1, y1, z0)), wood(.70, .40) + (.8,), 1.5, False)
+        for dy in (1.15, 3.05):
+            nx, ny = P(x1 - .62, y0 + dy, z0)
+            fill(ell(nx, ny, 3.1, 3.0), wood(.12, .04), False)
+            fill(ell(nx, ny, 2.3, 2.2), (.40, .12, .1), False)
+            fill(ell(nx + .7, ny - .8, .9, .8), (.92, .40, 0), False)
 
 
 LAYERS = {
     'window-cabin': window_cabin, 'window-steel': window_steel, 'window-panorama': window_panorama,
-    'table': table,
+    'table': table, 'shade-turntable': shade_turntable, 'shade-tv': shade_tv,
     'lamps-globes': lamps_globes, 'lamps-string': lamps_string,
     'sleeves-one': lambda: sleeves(1), 'sleeves-three': lambda: sleeves(3),
-    'plant': plant,
+    'corner-plant': plant.monstera, 'corner-lamp': desk_lamp, 'corner-sphere': globe,
     **{f'turntable-{name}': (lambda n: lambda: turntable(n))(name) for name in FINISH},
+    **{f'tv-{name}': (lambda n: lambda: television(n))(name) for name in FINISH},
     'books': books, 'mug': mug, 'crate-back': crate_back, 'crate': crate,
 }

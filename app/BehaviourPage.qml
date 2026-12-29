@@ -39,10 +39,13 @@ Page {
                 return v === 0 ? "not at all" : v < 60 ? round(v, "s") : v < 3600 ? round(v / 60, "min") : round(v / 3600, "h");
             }
         }
+    }
+    Group {
+        title: "Videos"
         Toggle {
             path: "behaviour.videos"
-            label: "Videos count as music"
-            note: "Also for browser tabs and video players that name no album"
+            label: "Watch them on a small television"
+            note: "It takes the place of the turntable while a browser or video player runs something that is not an album. The room then wears your desktop colours. Clips under a minute are left out."
         }
     }
     Group {

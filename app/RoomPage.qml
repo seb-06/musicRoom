@@ -3,10 +3,7 @@ import QtQuick
 Page {
     id: root
 
-    readonly property string view: {
-        const v = Hub.value("room.view");
-        return v === "album" ? "lake" : v ?? "lake";
-    }
+    readonly property var views: [["lake", "Lake"], ["city", "City"], ["coast", "Coast"], ["japan", "Japan"], ["hills", "Hills"], ["desert", "Desert"]]
     readonly property string frame: "window-" + Hub.value("room.window")
     readonly property string sky: {
         const code = Hub.news.local?.code;
@@ -26,7 +23,7 @@ Page {
         Tiles {
             path: "room.view"
             least: 112
-            options: [["lake", "Lake"], ["city", "City"], ["coast", "Coast"], ["japan", "Japan"], ["hills", "Hills"], ["desert", "Desert"], ["album", "Album decides"]].map(o => ({
+            options: root.views.concat([["album", "Album decides"]]).map(o => ({
                         value: o[0],
                         label: o[1]
                     }))
@@ -49,6 +46,11 @@ Page {
                 }
             }
         }
+        Own {
+            field: "view"
+            options: root.views
+            visible: Hub.value("room.view") === "album"
+        }
     }
     Group {
         title: "Window"
@@ -58,7 +60,7 @@ Page {
             options: [["cabin", "Cabin"], ["steel", "Steel"], ["panorama", "Panorama"]].map(o => ({
                         value: o[0],
                         label: o[1],
-                        sheets: ["view-" + root.view, "window-" + o[0]],
+                        sheets: ["view-" + Hub.view, "window-" + o[0]],
                         area: Qt.rect(440, 0, 930, 641)
                     }))
         }
@@ -71,7 +73,7 @@ Page {
             options: [["globes", "Globes"], ["string", "String lights"], ["none", "None"]].map(o => ({
                         value: o[0],
                         label: o[1],
-                        sheets: ["view-" + root.view, root.frame].concat(o[0] === "none" ? [] : ["lamps-" + o[0]]),
+                        sheets: ["view-" + Hub.view, root.frame].concat(o[0] === "none" ? [] : ["lamps-" + o[0]]),
                         area: Qt.rect(330, 0, 620, 427)
                     }))
         }

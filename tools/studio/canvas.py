@@ -312,4 +312,47 @@ def dome(x, y, z, r, height, side, top, edge=None, steps=10):
         stroke(circ(x, y + height, z, r), edge, 1.4)
 
 
+def hoop(x, y, z, r):
+    """a level ring for round things: seen straight on and always above its foot, so nothing leans near the edge of the picture"""
+    dy, dz = y - EYE[1], z - EYE[2]
+    wide = r * FOCAL / (dz * COS - dy * SIN)
+    return P(x, 0, z)[0], P(x, y, z)[1], wide, wide * -dy / math.hypot(dy, dz)
+
+
+@contextmanager
+def shaped(path):
+    """everything drawn inside is cut to this outline in one go, which keeps the edge smooth"""
+    for c in sheet.contexts:
+        c.push_group()
+    yield
+    for c in sheet.contexts:
+        c.pop_group_to_source()
+        c.new_path()
+        path(c)
+        c.fill()
+
+
+def lathe(x, z, profile, paint, lid=None):
+    """turns a bulging profile of (height, radius) around an upright axis; paint gets how much a part faces up, and its place"""
+    wider = lambda ring: (ring[0], ring[1], ring[2] + 1.5, ring[3] + 1.5)
+    rings = [hoop(x, y, z, r) for y, r in profile]
+    with shaped(poly(hull([p for ring in rings for p in bow(ring, 0, 360, 120)]))):
+        for (y0, r0), (y1, r1), low, high in zip(profile, profile[1:], rings, rings[1:]):
+            wide = max(low[2], high[2])
+            fill(poly(hull(bow(wider(low), 0, 360, 90) + bow(wider(high), 0, 360, 90))), paint((r0 - r1) / math.hypot(y1 - y0, r1 - r0), low[0] - wide, low[0] + wide))
+        if lid:
+            fill(ell(*rings[-1]), lid)
+
+
+def round_off(y, r, size, n=8):
+    """the last bit of a profile that ends in a round edge"""
+    return [(y - size + size * math.sin(k / n * math.pi / 2), r - size + size * math.cos(k / n * math.pi / 2)) for k in range(n + 1)]
+
+
+def bow(hoop_, a0, a1, n=40):
+    """part of a hoop, in degrees, 90 is the front"""
+    cx, cy, rx, ry = hoop_
+    return [(cx + rx * math.cos(math.radians(a)), cy + ry * math.sin(math.radians(a))) for a in np.linspace(a0, a1, n)]
+
+
 rng = random.Random

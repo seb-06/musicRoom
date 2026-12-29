@@ -7,9 +7,11 @@ import qs.Common
 import qs.Services
 import qs.Modules.Plugins
 import "core" as Core
+import "core/kind.js" as Kind
 import "core/timing.js" as Timing
 import "core/weather.js" as Weather
 import "scene" as Scene
+import "scene/palette.js" as Palette
 
 PluginComponent {
     id: root
@@ -19,36 +21,89 @@ PluginComponent {
     }
     readonly property var conf: store.values
     readonly property bool lyrics: conf?.text.lyrics ?? false
-    readonly property bool recolor: conf !== null && conf.colour.system && conf.colour.source === "cover"
+    readonly property bool recolor: conf !== null && conf.colour.system && conf.colour.source === "cover" && !video
 
     property bool suspended: false
     readonly property var player: MprisController.activePlayer
-    readonly property bool musical: isMusic(player)
-    readonly property bool playing: musical && player.isPlaying
+    property string kind: ""
+    property bool video: false
+    readonly property bool playing: kind !== "" && (player?.isPlaying ?? false)
     readonly property bool endless: (conf?.behaviour.linger ?? 0) >= 86400
-    readonly property bool showing: (conf?.behaviour.enabled ?? false) && !suspended && musical && (playing || endless || lingerTimer.running)
-    readonly property real length: MprisController.activePlayerStableLength || player?.length || 0
+    readonly property bool showing: (conf?.behaviour.enabled ?? false) && !suspended && kind !== "" && (playing || endless || lingerTimer.running)
+    readonly property real length: MprisController.activePlayerStableLength || (player?.lengthSupported ? player.length : 0)
     property real progress: 0
+    readonly property string named: player?.trackAlbum ? [player.trackAlbumArtist || player.trackArtist, player.trackAlbum].filter(n => n).join(": ") : ""
 
-    function isMusic(p) {
-        if (!conf || !p || !p.trackTitle)
-            return false;
-        const name = ((p.dbusName ?? "") + " " + (p.identity ?? "")).toLowerCase();
-        if (/kdeconnect/.test(name) || conf.behaviour.ignore.some(w => w.trim() !== "" && name.includes(w.trim().toLowerCase())))
-            return false;
-        if (conf.behaviour.videos)
-            return true;
-        if (!p.trackArtist)
-            return false;
-        if (/firefox|zen|chrom|brave|vivaldi|opera|edge|mpv|vlc|celluloid|haruna/.test(name))
-            return (p.trackAlbum ?? "") !== "";
-        return true;
+    // the album keeps its name until the new cover is there
+    property string record: ""
+    onNamedChanged: rename.restart()
+    Connections {
+        target: TrackArtService
+        function onArtworkChanged() {
+            root.record = root.named;
+        }
+    }
+    Timer {
+        id: rename
+        interval: 400
+        onTriggered: TrackArtService.loading ? restart() : root.record = root.named
+    }
+
+    // music or video --------------------------------------------------------
+    readonly property string sort: !conf || !player ? "" : Kind.of({
+        name: (player.dbusName ?? "") + " " + (player.identity ?? ""),
+        title: player.trackTitle ?? "",
+        artist: player.trackArtist ?? "",
+        album: player.trackAlbum ?? "",
+        length: length,
+        preview: MprisController.isFirefoxYoutubeHoverPreview(player)
+    }, conf.behaviour.videos, conf.behaviour.ignore)
+    readonly property string heard: [player?.dbusName, player?.trackTitle].join("\n")
+    property int seconds: 0
+    onSortChanged: judge()
+    onHeardChanged: seconds = 0
+    readonly property bool going: player?.isPlaying ?? false
+    onGoingChanged: if (going)
+        judge()
+    onEndlessChanged: judge()
+    onKindChanged: if (kind !== "")
+        video = kind === "video"
+
+    Component.onCompleted: judge()
+
+    function judge() {
+        if (sort === "clip" && kind === "video") {
+            advert.start();
+            return;
+        }
+        advert.stop();
+        if (!going && !endless && !lingerTimer.running)
+            kind = "";
+        else if (sort !== "video" || kind !== "" || seconds >= Kind.patience(length))
+            kind = sort === "clip" ? "" : sort;
+    }
+    Timer {
+        id: advert
+        interval: 45000
+        onTriggered: if (root.sort === "clip")
+            root.kind = "";
+    }
+    Timer {
+        interval: 1000
+        repeat: true
+        running: root.sort === "video" && root.kind === "" && root.going
+        onTriggered: {
+            root.seconds++;
+            root.judge();
+        }
     }
 
     onPlayingChanged: playing ? lingerTimer.stop() : lingerTimer.restart()
     Timer {
         id: lingerTimer
         interval: Math.max(50, (root.conf?.behaviour.linger ?? 600) * 1000)
+        onTriggered: if (!root.going && !root.endless)
+            root.kind = ""
     }
 
     property bool positionHeld: false
@@ -68,6 +123,16 @@ PluginComponent {
         triggeredOnStart: true
         running: root.showing
         onTriggered: root.readProgress()
+    }
+
+    // asking twice for the same thing does no harm
+    function play(on) {
+        if (on && player?.canPlay)
+            player.play();
+        else if (!on && player?.canPause)
+            player.pause();
+        else
+            player?.togglePlaying();
     }
 
     function skip(forward) {
@@ -186,7 +251,8 @@ PluginComponent {
 
     // covers ----------------------------------------------------------------
     readonly property string art: TrackArtService.resolvedArtUrl
-    readonly property var colors: conf?.colour.source === "system" ? [Theme.primary, Theme.secondary, Theme.tertiary, Theme.surfaceContainer, Theme.surface] : TrackArtService.artwork.colors
+    readonly property bool sleeved: showing && !video
+    readonly property var colors: video || conf?.colour.source === "system" ? [Theme.primary, Theme.secondary, Theme.tertiary, Theme.surfaceContainer, Theme.surface] : TrackArtService.artwork.colors
     Core.Library {
         id: library
         settings: root.conf?.covers ?? ({
@@ -195,8 +261,16 @@ PluginComponent {
                 folder: "",
                 shuffle: "song"
             })
-        song: root.showing ? [root.player?.trackTitle, root.player?.trackArtist].join("\n") : ""
-        playing: root.showing ? root.art : ""
+        song: root.sleeved ? [root.player?.trackTitle, root.player?.trackArtist].join("\n") : ""
+        playing: root.sleeved ? root.art : ""
+        album: root.record
+    }
+    readonly property bool styled: conf !== null && conf.covers.drawn && conf.covers.style === "album"
+    Core.Moods {
+        id: moods
+        urls: !root.sleeved ? [] : (root.styled || root.conf.room.view === "album" ? [root.art] : []).concat(root.styled ? library.previous.concat(library.crate) : [])
+        names: library.names
+        pins: root.conf?.covers.albums ?? ({})
     }
 
     // system colours --------------------------------------------------------
@@ -247,12 +321,22 @@ PluginComponent {
             Theme.generateSystemThemesFromCurrentTheme();
     }
 
+    // lamps -----------------------------------------------------------------
+    Core.Hue {
+        id: hue
+        active: root.showing && !root.video && (root.conf?.colour.hue ?? false)
+        rooms: Array.from(root.conf?.colour.rooms ?? [])
+        colours: active ? Palette.lights(root.colors, root.conf.colour.strength) : []
+    }
+
     // settings app ----------------------------------------------------------
     readonly property var news: ({
             title: player?.trackTitle ?? "",
             artist: player?.trackArtist ?? "",
             album: player?.trackAlbum ?? "",
-            art: musical ? art : "",
+            record: record,
+            art: kind !== "" || sort === "music" ? art : "",
+            video: kind === "video",
             colors: Array.from(TrackArtService.artwork.colors ?? []).map(c => String(c)),
             theme: [Theme.primary, Theme.secondary, Theme.tertiary, Theme.surfaceContainer, Theme.surface].map(c => String(c)),
             player: player?.identity ?? "",
@@ -260,6 +344,7 @@ PluginComponent {
             length: length,
             words: lines.length > 0 ? words.attributionName || words.source : "",
             late: late,
+            lamps: hue.following,
             playing: playing,
             showing: showing
         })
@@ -286,10 +371,20 @@ PluginComponent {
         function settings(): void {
             Quickshell.execDetached([root.command]);
         }
+        function play(): void {
+            const waiting = rooms.instances.map(w => w.scene).filter(s => s?.patient), room = waiting.find(s => s.due !== "") ?? waiting[0];
+            room ? room.push() : root.player?.togglePlaying();
+        }
+        function fetch(): string {
+            const room = rooms.instances.map(w => w.scene).find(s => s?.able());
+            room?.fetch(false);
+            return room ? "on his way" : "asleep";
+        }
         function status(): string {
             return JSON.stringify({
                 showing: root.showing,
                 playing: root.playing,
+                kind: root.kind,
                 suspended: root.suspended,
                 player: root.player?.identity ?? "",
                 lyrics: root.words.state,
@@ -299,6 +394,7 @@ PluginComponent {
                 covers: library.recent.length,
                 pictures: library.pictures.length,
                 themedArt: root.themedArt,
+                lamps: hue.problem || hue.following,
                 local: root.local,
                 settings: store.error || store.problems
             });
@@ -314,6 +410,7 @@ PluginComponent {
             id: win
             required property var modelData
             property bool mapped: false
+            readonly property Scene.RoomScene scene: loader.item
 
             screen: modelData
             visible: mapped
@@ -412,13 +509,16 @@ PluginComponent {
 
                 sourceComponent: Scene.RoomScene {
                     settings: root.conf
+                    video: root.video
                     playing: root.playing
+                    leaving: !root.showing
                     resting: !win.awake
                     frameInterval: Math.round(1000 / root.conf.behaviour.fps)
                     artColors: root.colors
                     artUrl: root.art
                     history: library.previous
                     crateArt: library.crate
+                    looks: moods.looks
                     progress: root.progress
                     length: root.length
                     canNext: root.player?.canGoNext ?? false
@@ -431,7 +531,7 @@ PluginComponent {
                     activeIndex: root.shift === 0 ? root.words.activeIndex : root.lyricLine
                     lyricClock: root.lyricClock
                     weather: Weather.outside(root.conf.room, root.local, root.now)
-                    onToggle: root.player?.togglePlaying()
+                    onToggle: on => root.play(on)
                     onNext: root.skip(true)
                     onPrevious: root.skip(false)
                     onSeek: at => root.jump(at)

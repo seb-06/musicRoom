@@ -20,5 +20,5 @@ layout(binding = 1) uniform sampler2D sheet;
 void main() {
     vec2 at = (area.xy + qt_TexCoord0 * area.zw - SHEET.xy) / SHEET.zw;
     vec4 s = at == clamp(at, 0.0, 1.0) ? texture(sheet, at) : vec4(0.0);
-    fragColor = vec4(settled(s.rgb / max(s.a, 0.004)), 1.0) * s.a * qt_Opacity;
+    fragColor = vec4(settled(s.rgb / max(s.a, 0.004), drawn - 1.0), 1.0) * s.a * qt_Opacity;
 }

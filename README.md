@@ -12,13 +12,18 @@ Coded by [Claude](https://claude.com/claude-code), with [seb-06](https://github.
 
 - The current cover is on the sleeve and the record label. The two albums before it stand behind it, older ones move on into the record box and are still there after a restart.
 - Covers can be redrawn as worn album jackets that fit the room.
+- The album can decide what is outside the window and how its cover is drawn.
 - The tonearm lifts, swings over and lowers by itself, moves inwards with the song and goes back to its rest when you stop.
 - Lyrics follow the song, word by word where the timing exists. The timing is compared with other lyrics sources and corrected when it is off.
 - Rain, snow, fog, thunder, sunset and the phase of the moon follow the real weather through DMS.
 - While music plays, DMS can take its colours from the cover. Your own colours come back afterwards.
-- A cat, dachshund, corgi, rabbit or hedgehog sleeps on the table.
+- Videos run on a small television that takes the place of the turntable.
+- Philips Hue lamps can join in.
+- A cat, dachshund, corgi, rabbit or hedgehog sleeps on the table. The dachshund has a mind of his own.
 
 Click the record to play or pause. The buttons, the dial, the slider and the lever open a small player with skip and seek, a second click closes it. Click a pet to tickle it.
+
+On the Turntable page the music can be told to wait for the needle. It then stops when the arm lifts and starts when the needle lands.
 
 ## Install
 
@@ -46,6 +51,10 @@ desk = {
 },
 ```
 
+What stands on the table is up to you. In the corner it is a plant, a desk lamp or a glowing sphere:
+
+![The corner](docs/corner.jpg)
+
 Covers of the last 24 albums are kept in `~/.cache/musicroom/covers`. Pictures for the record box are only read from the folder you choose.
 
 ## Drawn covers
@@ -55,6 +64,24 @@ An experiment, on the Covers page. Covers become album jackets made for this roo
 ![The eight styles](docs/covers.jpg)
 
 Wear is a range. Every album gets its own level between the two handles and keeps it. With both handles in the same place all jackets are equally worn.
+
+## The album decides
+
+The view on the Room page and the drawing style on the Covers page can both be set to **Album decides**. The room then looks at the colours of the cover. A dark one gets the city, a bright blue one the coast, large flat colours become cut paper, black and white becomes a woodcut. All of this happens on your computer, nothing is looked up.
+
+The settings show what was chosen and why. If you see it differently, give the album a look of its own there, and it keeps it.
+
+## Videos
+
+![The television](docs/television.jpg)
+
+Switch on **Watch them on a small television** on the Behaviour page. While a browser or video player runs something that is not an album, the television shows its thumbnail, or static when there is none. A small player sits at the bottom of the picture, and the room wears your desktop colours. Clips under a minute are left out.
+
+## Philips Hue
+
+On the Colours page, choose the rooms whose lamps should join in. While music plays they take on the colours of the cover. Only lamps that are switched on and can show colours take part, and their brightness stays as it is. When the room goes, each one gets its own light back, and a lamp you change yourself in between is left alone. If DMS stops in the middle, they get it back at the next start.
+
+This is off until you switch it on. It needs [openhue](https://www.openhue.io/cli/openhue-cli), paired with your bridge once through `openhue setup`.
 
 ## Rain radar
 
@@ -79,6 +106,7 @@ hg.layer("quickshell", { exclude = true })
 | --- | --- |
 | `musicroom [page]` | open the settings, pages are `room desk covers turntable text colour behaviour` |
 | `dms ipc call musicRoom toggle` | room off or on until DMS restarts |
+| `dms ipc call musicRoom play` | play or pause, and wait for the needle if you want that. Good for a media key |
 | `dms ipc call musicRoom status` | what it is doing right now |
 
 ## Layout
@@ -87,7 +115,7 @@ hg.layer("quickshell", { exclude = true })
 | --- | --- |
 | `MusicRoom.qml` | the plugin: player, lyrics, weather, theme, wallpaper windows |
 | `scene/`, `shaders/` | the room itself |
-| `core/` | settings, remembered covers, weather, rain radar, lyrics timing |
+| `core/` | settings, remembered covers, moods, videos, lamps, weather, rain radar, lyrics timing |
 | `config/` | the list of settings and the tool that edits the Lua file |
 | `app/`, `shell.qml` | the settings app |
 | `tools/` | paints the artwork |
@@ -99,10 +127,21 @@ The artwork is painted by code. The pictures in `assets/` store tone, warmth and
 qsb-qt6 --glsl "300 es,330" -o shaders/room.frag.qsb shaders/room.frag
 ```
 
+The room has a second version with the light of the desk lamp and the sphere, which is only used while one of them stands there:
+
+```sh
+qsb-qt6 --glsl "300 es,330" -D LIT -o shaders/room-lit.frag.qsb shaders/room.frag
+```
+
 Tests:
 
 ```sh
 lua tests/settings.lua
 python3 tests/radar.py
-node tests/timing.mjs
+for t in timing mood kind hue gait; do node tests/$t.mjs; done
 ```
+
+## Planned for 2.0
+
+- Look up genre and year online, only if you allow it. The album then decides better, and old records can look their age.
+- A second scene that continues the room on a second monitor.

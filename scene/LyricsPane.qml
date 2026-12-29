@@ -19,6 +19,7 @@ Item {
     readonly property bool singing: settings.lyrics && lines.length > 0
     readonly property bool busy: singing || settings.title && title !== ""
     readonly property real anchorY: 112
+    property real tall: 400
 
     property bool still: false
     property bool resting: false
@@ -75,7 +76,7 @@ Item {
     Item {
         id: viewport
         width: parent.width
-        height: 400
+        height: root.tall
         clip: true
         opacity: root.singing && !root.resting ? 1 : 0
         Behavior on opacity {

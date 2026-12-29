@@ -10,12 +10,13 @@ ShaderEffect {
     property var covers
     property var plant
     property real drawn: 0
+    property matrix4x4 two
     property bool shaded: false
     property real grid: 1
     property real count: 0
 
     readonly property var box: Painted.data.jackets[crate ? "boxed" : "standing"]
-    readonly property var green: Painted.data.layers.plant
+    readonly property var green: Painted.data.layers["corner-plant"]
 
     x: box[0]
     y: box[1]
