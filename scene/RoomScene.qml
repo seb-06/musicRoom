@@ -1,0 +1,367 @@
+import QtQuick
+import "palette.js" as Palette
+import "../assets/layers.js" as Painted
+
+Item {
+    id: root
+
+    property var settings
+    property var artColors: []
+    property string artUrl: ""
+    property var history: []
+    property var crateArt: []
+    property bool playing: false
+    property bool animate: true
+    property bool instant: false
+    property real progress: 0
+    property string title: ""
+    property string artist: ""
+    property string album: ""
+    property var lines: []
+    property int activeIndex: -1
+    property real lyricClock: 0
+    property var weather: ({})
+    property int frameInterval: 33
+    signal recordClicked
+
+    readonly property var inRoom: settings.room
+    readonly property var onDesk: settings.desk
+    readonly property var deck: settings.turntable
+    readonly property var views: Object.keys(Painted.data.layers).filter(n => n.startsWith("view-") && !n.endsWith("-mask")).map(n => n.slice(5))
+    readonly property string view: {
+        if (views.includes(inRoom.view))
+            return inRoom.view;
+        const key = album || title;
+        let sum = 7;
+        for (let i = 0; i < key.length; i++)
+            sum = (sum * 31 + key.charCodeAt(i)) % 65521;
+        return views[sum % views.length];
+    }
+    readonly property string pet: {
+        const coats = Object.keys(Painted.data.layers).filter(n => n.startsWith("pet-" + onDesk.pet + "-"));
+        const wanted = "pet-" + onDesk.pet + "-" + onDesk.coat;
+        return coats.includes(wanted) ? wanted : coats[0] ?? "";
+    }
+
+    readonly property real unit: Math.max(width / 1920, height / 1080)
+    readonly property real density: Screen.devicePixelRatio
+    readonly property var palette: Palette.build(artColors, settings.colour.strength)
+    readonly property bool ready: pictures.ready && masks.ready && petLayer.ready
+
+    property real time: 0
+    property real spin: 0
+    property real speed: playing ? 1 : 0
+    Behavior on speed {
+        enabled: root.animate
+        NumberAnimation {
+            duration: 1600
+            easing.type: Easing.InOutQuad
+        }
+    }
+
+    Timer {
+        property real last: 0
+        interval: root.frameInterval
+        repeat: true
+        running: root.animate && root.visible
+        onRunningChanged: last = 0
+        onTriggered: {
+            const now = Date.now();
+            const dt = last > 0 ? Math.min(0.1, (now - last) / 1000) : 0;
+            last = now;
+            root.time = (root.time + dt) % 3600;
+            root.spin = (root.spin + dt * root.speed * root.deck.rpm * Math.PI / 30) % (Math.PI * 2);
+        }
+    }
+
+    readonly property var layers: ["view-" + view, "window-" + inRoom.window, "table", inRoom.lamps === "none" ? "" : "lamps-" + inRoom.lamps,
+        settings.covers.sleeves === "none" ? "sleeves-one" : "sleeves-three", onDesk.plant ? "plant" : "", "turntable-" + deck.finish,
+        onDesk.books ? "books" : "", onDesk.crate ? "crate" : "", onDesk.mug ? "mug" : ""]
+
+    component Baked: ShaderEffectSource {
+        visible: false
+        textureSize: Qt.size(Math.ceil(1920 * root.unit * root.density), Math.ceil(1080 * root.unit * root.density))
+    }
+
+    Stack {
+        id: pictures
+        visible: false
+        names: root.layers
+    }
+    Stack {
+        id: masks
+        visible: false
+        names: root.layers
+        suffix: "-mask"
+    }
+    Baked {
+        id: pictureBake
+        sourceItem: pictures
+    }
+    Baked {
+        id: maskBake
+        sourceItem: masks
+    }
+
+    Item {
+        id: petStage
+        readonly property var box: Painted.data.layers[root.pet] ?? [0, 0, 0, 0]
+        x: box[0]
+        y: box[1]
+        width: Math.max(1, box[2])
+        height: Math.max(1, box[3])
+        visible: false
+        Layer {
+            id: petLayer
+            x: -petStage.x
+            y: -petStage.y
+            name: root.pet
+        }
+    }
+    ShaderEffectSource {
+        id: petBake
+        visible: false
+        sourceItem: petStage
+        textureSize: Qt.size(Math.ceil(petStage.width * root.unit * root.density), Math.ceil(petStage.height * root.unit * root.density))
+    }
+
+    Covers {
+        id: covers
+        visible: false
+        cell: Math.min(640, Math.ceil(424 * root.unit * root.density))
+        urls: {
+            const behind = root.settings.covers.sleeves === "history" ? root.history : [];
+            const crated = root.onDesk.crate ? root.crateArt : [];
+            return [root.artUrl, behind[0] ?? "", behind[1] ?? "", ""].concat(crated.slice(0, 8));
+        }
+    }
+    ShaderEffectSource {
+        id: coverBake
+        visible: false
+        sourceItem: covers
+        mipmap: true
+        textureSize: Qt.size(covers.width, covers.height)
+    }
+
+    Tonearm {
+        id: tonearm
+        playing: root.playing
+        progress: root.progress
+        curved: root.deck.arm === "curved"
+        animate: root.animate && !root.instant
+        unit: root.unit * root.density
+    }
+
+    ShaderEffect {
+        id: scene
+        width: 1920 * root.unit
+        height: 1080 * root.unit
+        anchors.centerIn: parent
+        blending: false
+
+        property var room: pictureBake
+        property var mask: maskBake
+        property var covers: coverBake
+        property var arm: tonearm.picture
+        property var pet: petBake
+
+        property real time: root.time
+        property real spin: root.spin
+        property real lamp: 0.5 * Math.sin(root.time * 0.7) + 0.3 * Math.sin(root.time * 1.9 + 1)
+        property real rain: root.weather.rain ?? 0
+        property real snow: root.weather.snow ?? 0
+        property real fog: root.weather.fog ?? 0
+        property real cloud: root.weather.cloud ?? 0.2
+        property real night: root.weather.night ?? 0.5
+        property real moon: root.weather.moon ?? 0.5
+        property real flash: 0
+        property real petals: root.view === "japan" && rain < 0.1 && snow < 0.1 ? 1 : 0
+        property real beacon: root.view === "coast" ? 1 : 0
+        property real sleeves: root.settings.covers.sleeves === "none" ? 1 : 3
+        property real crate: root.onDesk.crate ? 1 : 0
+        property real steam: root.onDesk.mug ? 1 : 0
+        property real vinyl: Math.max(0, ["black", "coloured", "marbled", "picture"].indexOf(root.deck.vinyl))
+        property real grain: root.settings.colour.grain
+        property real breath: Math.sin(root.time * 1.25)
+        property real quiet: words.busy ? 1 : 0
+        property point orb: root.weather.orb ?? Qt.point(398, 150)
+        property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
+        property vector4d petFrame: {
+            const down = root.onDesk.books ? [0, 0] : Painted.data.booksDown;
+            return root.pet === "" ? Qt.vector4d(0, 0, 0, 0) : Qt.vector4d(petStage.x + down[0], petStage.y + down[1], petStage.width, petStage.height);
+        }
+
+        component Ease: NumberAnimation {
+            duration: root.instant ? 0 : 1600
+            easing.type: Easing.InOutQuad
+        }
+        Behavior on rain {
+            Ease {}
+        }
+        Behavior on snow {
+            Ease {}
+        }
+        Behavior on fog {
+            Ease {}
+        }
+        Behavior on cloud {
+            Ease {}
+        }
+        Behavior on night {
+            Ease {}
+        }
+        Behavior on petals {
+            Ease {}
+        }
+        Behavior on beacon {
+            Ease {}
+        }
+        Behavior on steam {
+            Ease {}
+        }
+        Behavior on quiet {
+            Ease {}
+        }
+
+        property color a0: root.palette.ambient[0]
+        property color a1: root.palette.ambient[1]
+        property color a2: root.palette.ambient[2]
+        property color a3: root.palette.ambient[3]
+        property color a4: root.palette.ambient[4]
+        property color g0: root.palette.glow[0]
+        property color g1: root.palette.glow[1]
+        property color g2: root.palette.glow[2]
+        property color g3: root.palette.glow[3]
+        property color g4: root.palette.glow[4]
+        property color w0: root.palette.wood[0]
+        property color w1: root.palette.wood[1]
+        property color w2: root.palette.wood[2]
+        property color w3: root.palette.wood[3]
+        property color w4: root.palette.wood[4]
+
+        component Drift: ColorAnimation {
+            duration: root.instant ? 0 : 1800
+            easing.type: Easing.InOutQuad
+        }
+        Behavior on a0 {
+            Drift {}
+        }
+        Behavior on a1 {
+            Drift {}
+        }
+        Behavior on a2 {
+            Drift {}
+        }
+        Behavior on a3 {
+            Drift {}
+        }
+        Behavior on a4 {
+            Drift {}
+        }
+        Behavior on g0 {
+            Drift {}
+        }
+        Behavior on g1 {
+            Drift {}
+        }
+        Behavior on g2 {
+            Drift {}
+        }
+        Behavior on g3 {
+            Drift {}
+        }
+        Behavior on g4 {
+            Drift {}
+        }
+        Behavior on w0 {
+            Drift {}
+        }
+        Behavior on w1 {
+            Drift {}
+        }
+        Behavior on w2 {
+            Drift {}
+        }
+        Behavior on w3 {
+            Drift {}
+        }
+        Behavior on w4 {
+            Drift {}
+        }
+
+        Timer {
+            interval: 9000
+            repeat: true
+            running: (root.weather.thunder ?? false) && root.animate
+            onTriggered: {
+                interval = 7000 + Math.random() * 16000;
+                strike.restart();
+            }
+        }
+        SequentialAnimation {
+            id: strike
+            NumberAnimation {
+                target: scene
+                property: "flash"
+                to: 0.55
+                duration: 70
+            }
+            NumberAnimation {
+                target: scene
+                property: "flash"
+                to: 0.15
+                duration: 110
+            }
+            NumberAnimation {
+                target: scene
+                property: "flash"
+                to: 0.45
+                duration: 60
+            }
+            NumberAnimation {
+                target: scene
+                property: "flash"
+                to: 0
+                duration: 900
+                easing.type: Easing.OutQuad
+            }
+        }
+
+        fragmentShader: Qt.resolvedUrl("../shaders/room.frag.qsb")
+    }
+
+    Item {
+        width: 1920
+        height: 1080
+        anchors.centerIn: parent
+        scale: root.unit
+
+        LyricsPane {
+            id: words
+            x: 1014
+            y: 68
+            width: 590
+            height: 540
+            settings: root.settings.text
+            lines: root.lines
+            activeIndex: root.activeIndex
+            clock: root.lyricClock
+            title: root.title
+            artist: [root.artist, root.album].filter(t => t).join(" · ")
+            progress: root.progress
+            ink: Qt.lighter(scene.a4, 1.12)
+            lit: Qt.lighter(scene.g4, 1.04)
+            shade: Qt.alpha(scene.a0, 0.55)
+        }
+
+        MouseArea {
+            x: 790
+            y: 625
+            width: 500
+            height: 270
+            enabled: root.deck.click
+            cursorShape: Qt.PointingHandCursor
+            onClicked: root.recordClicked()
+        }
+    }
+}

@@ -68,6 +68,8 @@ def geometry():
         f'const float DECK = {room.DECK};',
         f'const vec3 SPINDLE = {vec(room.SPINDLE)};',
         f'const vec2 PIVOT = {vec(room.PIVOT)};',
+        f'const float PLATTER = 15.7;',
+        f'const vec4 PLINTH = {vec((room.LEFT, room.RIGHT, room.NEAR, room.FAR))};',
     ]
     (ROOT / 'shaders' / 'geometry.glsl').write_text('\n'.join(lines) + '\n')
 

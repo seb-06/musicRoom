@@ -42,7 +42,8 @@ function turn(from, to, amount) {
     return (from + (((to - from + 540) % 360) - 180) * amount + 360) % 360;
 }
 
-function build(colors) {
+function build(colors, strength) {
+    const k = strength ?? 1;
     const lch = (colors || []).map(toLch);
     const lively = lch.filter(c => c.L > 0.12 && c.L < 0.96 && c.C > 0.025);
     let base = 215, baseC = 0.045, accent = 48, accentC = 0.13;
@@ -81,11 +82,13 @@ function build(colors) {
             baseC *= 0.85;
         }
     }
+    baseC *= k;
+    accentC *= k;
     const timber = turn(50, accent, 0.45);
     return {
         ambient: [[0.17, 0.70], [0.31, 0.92], [0.50, 0.95], [0.67, 0.75], [0.87, 0.40]].map(s => color(s[0], baseC * s[1], base)),
         glow: [[0.30, 0.55], [0.54, 0.95], [0.73, 1.0], [0.83, 0.82], [0.93, 0.42]].map(s => color(s[0], accentC * s[1], turn(accent, 85, s[0] > 0.8 && gap(accent, 85) < 70 ? 0.25 : 0))),
-        wood: [[0.17, 0.25], [0.31, 0.50], [0.46, 0.68], [0.63, 0.75], [0.82, 0.60]].map(s => color(s[0], 0.095 * s[1] * Math.min(1, 0.35 + accentC * 5), timber)),
+        wood: [[0.17, 0.25], [0.31, 0.50], [0.46, 0.68], [0.63, 0.75], [0.82, 0.60]].map(s => color(s[0], 0.095 * s[1] * Math.min(1, 0.35 * Math.min(1, k) + accentC * 5), timber)),
     };
 }
 

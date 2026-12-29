@@ -12,3 +12,5 @@ const float SIN = 0.4539905;
 const float DECK = 8.2;
 const vec3 SPINDLE = vec3(5.5, 11.4, 0.4);
 const vec2 PIVOT = vec2(28.7, 10.6);
+const float PLATTER = 15.7;
+const vec4 PLINTH = vec4(-13.5, 34.5, -19, 18.5);
