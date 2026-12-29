@@ -266,6 +266,19 @@ def turntable(finish):
     slider(finish)
 
 
+def controls():
+    outline = lambda pts: [[round(v, 1) for v in P(*q)] for q in pts]
+    ring = lambda x, z, y, r: [(x + r * math.cos(a), y, z + r * math.sin(a)) for a in np.linspace(0, 2 * math.pi, 28, endpoint=False)]
+    x, z0, z1 = SLIDER
+    out = dict(dial=outline(ring(*DIAL, DECK + 1.0, 1.95)), fader=outline(rounded(x - 2.1, x + 2.1, z0, z1, DECK, .5, 4)))
+    for name, bx in zip(('start', 'stop'), BUTTONS):
+        z = NEAR + 4.1
+        out[name] = outline(rounded(bx - .95, bx + .95, z - .8, z + .8, DECK + .55, .35, 4))
+    px, pz = PIVOT
+    out['lever'] = outline([(px + 2.2, DECK + 1, pz - 6.4), (px + 5.8, DECK + 1, pz - 6.4), (px + 5.8, DECK + 5.6, pz - .2), (px + 2.2, DECK + 5.6, pz - .2)])
+    return out
+
+
 def slider(finish):
     x, z0, z1 = SLIDER
     pale = finish in ('white', 'walnut')

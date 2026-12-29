@@ -47,6 +47,7 @@ return {
         pick('arm', 'curved', 'straight'),
         { key = 'rpm', kind = 'pick', default = 33, options = { 33, 45, 78 } },
         flag('click', true),
+        flag('remote', true),
     },
     { key = 'text',
         flag('lyrics', true),

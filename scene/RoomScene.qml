@@ -1,4 +1,5 @@
 import QtQuick
+import QtQuick.Shapes
 import "palette.js" as Palette
 import "../assets/layers.js" as Painted
 
@@ -14,6 +15,10 @@ Item {
     property bool animate: true
     property bool instant: false
     property real progress: 0
+    property real length: 0
+    property bool canNext: true
+    property bool canPrevious: true
+    property bool canSeek: true
     property string title: ""
     property string artist: ""
     property string album: ""
@@ -24,7 +29,26 @@ Item {
     property int frameInterval: 33
     property alias sleeper: sleeper
     property alias tonearm: tonearm
-    signal recordClicked
+    property alias remote: remote
+    signal toggle
+    signal next
+    signal previous
+    signal seek(real at)
+
+    readonly property rect sight: Qt.rect((1920 - width / unit) / 2, (1080 - height / unit) / 2, width / unit, height / unit)
+    readonly property var hot: {
+        const out = [deck.click ? Qt.rect(record.x, record.y, record.width, record.height) : null, nap.enabled ? Qt.rect(nap.x, nap.y, nap.width, nap.height) : null, remote.open ? Qt.rect(remote.x - 8, remote.y - 8, remote.width + 16, remote.height + 16) : null];
+        if (deck.remote)
+            for (const name in Painted.data.controls)
+                out.push(reach(name));
+        return out.filter(q => q !== null).map(q => Qt.rect((q.x - sight.x) * unit, (q.y - sight.y) * unit, q.width * unit, q.height * unit));
+    }
+
+    function reach(name) {
+        const xs = Painted.data.controls[name].map(p => p[0]), ys = Painted.data.controls[name].map(p => p[1]);
+        const x = Math.min(...xs) - 9, y = Math.min(...ys) - 9;
+        return Qt.rect(x, y, Math.max(...xs) + 9 - x, Math.max(...ys) + 12 - y);
+    }
 
     readonly property var inRoom: settings.room
     readonly property var onDesk: settings.desk
@@ -379,7 +403,7 @@ Item {
             id: words
             x: root.settings.covers.sleeves === "none" ? 990 : 1036
             y: 68
-            width: 590
+            width: Math.min(590, root.sight.x + root.sight.width - x - 24)
             height: 540
             settings: root.settings.text
             lines: root.lines
@@ -394,23 +418,94 @@ Item {
         }
 
         MouseArea {
+            id: record
             x: 790
             y: 625
             width: 500
             height: 270
             enabled: root.deck.click
             cursorShape: Qt.PointingHandCursor
-            onClicked: root.recordClicked()
+            onClicked: root.toggle()
         }
 
         MouseArea {
-            readonly property var nap: root.pose ? [Math.min(root.pose.root?.[0] ?? root.pose.chest[0], root.pose.chest[0]) - 90, Math.max(root.pose.root?.[0] ?? root.pose.chest[0], root.pose.chest[0]) + 90] : [0, 0]
-            x: nap[0]
+            id: nap
+            readonly property var ends: root.pose ? [root.pose.root?.[0] ?? root.pose.chest[0], root.pose.chest[0]].sort((a, b) => a - b) : [0, 0]
+            x: Math.max(root.sight.x, ends[0] - 90)
             y: (root.pose?.chest[2] ?? 0) + root.drop - 150
-            width: nap[1] - nap[0]
-            height: 160
+            width: Math.min(root.sight.x + root.sight.width, ends[1] + 90) - x
+            height: 150
             enabled: root.pet !== null && root.onDesk.alive
             onClicked: sleeper.twitch()
+        }
+
+        Repeater {
+            model: root.deck.remote ? Object.keys(Painted.data.controls) : []
+
+            Item {
+                id: control
+                required property string modelData
+                readonly property var outline: Painted.data.controls[modelData]
+                readonly property rect box: root.reach(modelData)
+
+                Shape {
+                    visible: control.modelData !== "lever" && opacity > 0
+                    opacity: finger.pressed ? 0.45 : finger.containsMouse ? 0.24 : 0
+                    preferredRendererType: Shape.CurveRenderer
+                    Behavior on opacity {
+                        NumberAnimation {
+                            duration: 130
+                        }
+                    }
+                    ShapePath {
+                        fillColor: scene.g4
+                        strokeWidth: -1
+                        PathPolyline {
+                            path: control.outline.concat([control.outline[0]]).map(p => Qt.point(p[0], p[1]))
+                        }
+                    }
+                }
+                MouseArea {
+                    id: finger
+                    x: control.box.x
+                    y: control.box.y
+                    width: control.box.width
+                    height: control.box.height
+                    hoverEnabled: true
+                    cursorShape: Qt.PointingHandCursor
+                    onClicked: {
+                        if (!remote.visible)
+                            remote.near = control.box.x + control.box.width / 2;
+                        remote.show();
+                    }
+                }
+            }
+        }
+
+        Remote {
+            id: remote
+            property real near: 1140
+            readonly property real wanted: Math.max(740, Math.min(1542 - width, near - width / 2))
+            x: Math.max(root.sight.x + 16, Math.min(root.sight.x + root.sight.width - width - 16, wanted))
+            y: Math.min(914, root.sight.y + root.sight.height - height - 16)
+            playing: root.playing
+            canNext: root.canNext
+            canPrevious: root.canPrevious
+            canSeek: root.canSeek
+            progress: root.progress
+            length: root.length
+            title: root.title
+            artist: root.artist
+            cover: root.artUrl
+            family: root.settings.text.font
+            back: scene.a0
+            ink: Qt.lighter(scene.a4, 1.12)
+            lit: scene.g3
+            deep: scene.a0
+            onToggle: root.toggle()
+            onNext: root.next()
+            onPrevious: root.previous()
+            onSeek: at => root.seek(at)
         }
     }
 }
