@@ -7,6 +7,12 @@ Page {
     readonly property var before: Hub.library.previous
     readonly property bool boxed: (Hub.value("desk.crate") ?? true) && !(Hub.value("desk.place") === "left" && Hub.value("desk.pet") !== "none")
 
+    readonly property bool drawn: Hub.value("covers.drawn") ?? false
+
+    function worn(v) {
+        return v === 0 ? "brand new" : v < 0.4 ? "well kept" : v < 0.75 ? "often played" : "worn out";
+    }
+
     section: "covers"
     title: "Covers"
     note: "The sleeves behind the current album and the records in the box"
@@ -86,14 +92,32 @@ Page {
         Toggle {
             path: "covers.drawn"
             label: "Drawn covers"
-            note: "Covers become album jackets painted for this room, with an edge, an opening and shadows"
+            note: "Covers become album jackets made for this room, with an edge, an opening and shadows"
         }
-        Slide {
+        Loader {
+            width: parent.width
+            active: root.drawn
+            visible: active
+            sourceComponent: Tiles {
+                path: "covers.style"
+                least: 150
+                most: 4
+                ratio: 1.3
+                options: [["painted", "Painted"], ["paper", "Cut paper"], ["comic", "Comic"], ["watercolour", "Watercolour"], ["woodcut", "Woodcut"], ["dots", "Screen print"], ["twotone", "Two-tone"], ["original", "As printed"]].map(o => ({
+                            value: o[0],
+                            label: o[1]
+                        }))
+                drawing: Proof {
+                    style: parent?.option.value ?? "painted"
+                }
+            }
+        }
+        Between {
             path: "covers.wear"
             label: "Wear"
-            step: 0.05
-            usable: Hub.value("covers.drawn") ?? false
-            show: v => v === 0 ? "brand new" : v < 0.35 ? "well kept" : v < 0.7 ? "often played" : "from the flea market"
+            note: "Every cover gets its own wear between the two handles. Bring them together to wear them all the same."
+            visible: root.drawn
+            show: (a, b) => root.worn(a) === root.worn(b) ? root.worn(a) : root.worn(a) + " to " + root.worn(b)
         }
     }
     Group {
