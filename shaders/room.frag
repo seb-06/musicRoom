@@ -27,6 +27,9 @@ layout(std140, binding = 0) uniform buf {
     vec2 orb;
     vec4 armFrame;
     vec4 petFrame;
+    vec4 chest;
+    vec4 ears;
+    float flap;
     vec4 a0; vec4 a1; vec4 a2; vec4 a3; vec4 a4;
     vec4 g0; vec4 g1; vec4 g2; vec4 g3; vec4 g4;
     vec4 w0; vec4 w1; vec4 w2; vec4 w3; vec4 w4;
@@ -36,6 +39,7 @@ layout(binding = 2) uniform sampler2D mask;
 layout(binding = 3) uniform sampler2D covers;
 layout(binding = 4) uniform sampler2D arm;
 layout(binding = 5) uniform sampler2D pet;
+layout(binding = 6) uniform sampler2D ear;
 
 #include "geometry.glsl"
 #include "ramps.glsl"
@@ -100,6 +104,7 @@ vec3 outside(vec2 p, vec3 d, float sky) {
     t = mix(t, t * 0.62 - 0.02, dark);
     float clear = 1.0 - smoothstep(0.35, 0.9, cloud);
     float n = banks(p);
+    float behind = quiet * (1.0 - smoothstep(0.45, 1.0, length((p - vec2(1290.0, 330.0)) / vec2(430.0, 340.0))));
 
     vec3 c = mix(ambient(t), glow(t), d.g);
     if (sky > 0.0) {
@@ -121,14 +126,14 @@ vec3 outside(vec2 p, vec3 d, float sky) {
         vec2 star = (cell + 0.2 + 0.6 * vec2(hash(cell), hash(cell + 31.0))) * 34.0;
         float h = hash(cell + 77.0);
         float twinkle = 0.7 + 0.3 * sin(time * (0.8 + h * 2.0) + h * 40.0);
-        c = mix(c, ambient(1.0), sky * dark * clear * step(0.62, h) * twinkle * (1.0 - smoothstep(0.5 + h * 0.7, 1.5 + h * 0.7, length(p - star))) * smoothstep(430.0, 220.0, p.y));
+        c = mix(c, ambient(1.0), sky * dark * clear * (1.0 - 0.9 * behind) * step(0.62, h) * twinkle * (1.0 - smoothstep(0.5 + h * 0.7, 1.5 + h * 0.7, length(p - star))) * smoothstep(430.0, 220.0, p.y));
         c = mix(c, glow(0.86), sky * sun * halo * 0.42);
         c = mix(c, ambient(0.85), sky * moonlit * halo * 0.20 * full);
         c = mix(c, glow(0.96), sky * sun * edge * veil);
         c = mix(c, mix(ambient(0.96), glow(0.98), 0.25), sky * moonlit * edge * lit * veil * 0.92);
     }
     c = mix(c, ambient(min(0.92, t + 0.17 + 0.10 * smoothstep(0.30, 0.60, d.r))), snow * 0.9 * (1.0 - sky));
-    float on = smoothstep(1.02 - d.b, 1.12 - d.b, night) * smoothstep(0.02, 0.10, d.b);
+    float on = smoothstep(1.02 - d.b, 1.12 - d.b, night) * smoothstep(0.02, 0.10, d.b) * (1.0 - 0.72 * behind);
     c = mix(c, glow(min(0.92, d.r + 0.42)), on * 0.9);
 
     float mist = fog * (0.50 + 0.42 * smoothstep(180.0, 520.0, p.y)) * (0.78 + 0.44 * (n - 0.5) * 2.0);
@@ -143,8 +148,7 @@ vec3 outside(vec2 p, vec3 d, float sky) {
         float bloom = exp(-length(b) / 26.0) * (0.45 + 0.55 * reach);
         c = mix(c, glow(0.92), dark * beacon * clamp(beam * 0.42 + bloom * 0.8, 0.0, 1.0));
     }
-    float behind = 1.0 - smoothstep(0.35, 1.0, length((p - vec2(1250.0, 320.0)) / vec2(430.0, 330.0)));
-    c = mix(c, ambient(0.26), quiet * behind * mix(0.30 + 0.14 * max(snow, fog), 0.12, dark));
+    c = mix(c, ambient(0.26), behind * mix(0.30 + 0.14 * max(snow, fog), 0.12, dark));
     return mix(c, ambient(1.0), flash * (0.30 + 0.35 * sky));
 }
 
@@ -283,6 +287,10 @@ vec3 lay(vec3 under, vec4 s) {
     return s.a < 0.003 ? under : mix(under, shade(s.rgb / s.a), s.a);
 }
 
+vec2 breathe(vec2 p, float much) {
+    return vec2(p.x, p.y > chest.z ? p.y : chest.z - (chest.z - p.y) / (1.0 + breath * much));
+}
+
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 p = uv * vec2(1920.0, 1080.0);
@@ -317,9 +325,14 @@ void main() {
 
     q = (p - petFrame.xy) / petFrame.zw;
     if (petFrame.z > 0.0 && q == clamp(q, 0.0, 1.0)) {
-        float up = 1.0 - q.y;
-        q.y = 1.0 - up / (1.0 + breath * 0.022 * smoothstep(0.12, 0.5, q.x) * smoothstep(1.0, 0.75, q.x));
-        col = lay(col, texture(pet, q));
+        vec2 there = breathe(p, mix(chest.w, 1.0, smoothstep(1.0, 0.15, abs(p.x - chest.x) / chest.y)));
+        col = lay(col, texture(pet, (there - petFrame.xy) / petFrame.zw));
+        if (ears.w > 0.0) {
+            vec2 e = breathe(p, chest.w) - ears.xy;
+            float a = mix(ears.z, flap, smoothstep(0.0, 1.0, length(e) / ears.w));
+            e = mat2(cos(a), -sin(a), sin(a), cos(a)) * e;
+            col = lay(col, texture(ear, (ears.xy + e - petFrame.xy) / petFrame.zw));
+        }
     }
 
     vec2 st = p - MUG;

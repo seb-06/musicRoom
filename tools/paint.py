@@ -14,7 +14,7 @@ from studio.canvas import P
 ROOT = Path(__file__).resolve().parent.parent
 ASSETS = ROOT / 'assets'
 
-LAYERS = {f'view-{k}': v for k, v in views.VIEWS.items()} | room.LAYERS | {f'pet-{k}': v for k, v in pets.PETS.items()}
+LAYERS = {f'view-{k}': v for k, v in views.VIEWS.items()} | room.LAYERS | pets.layers()
 
 
 def paint(name):
@@ -81,7 +81,6 @@ if __name__ == '__main__':
     rects = json.loads(known.read_text().split('=', 1)[1])['layers'] if known.exists() and sys.argv[1:] else {}
     with Pool() as pool:
         rects |= dict(pool.imap_unordered(paint, names))
-    books = [round(a - b, 4) for a, b in zip(P(54.5, 0, 16), P(54.5, 4.7, 16))]
-    known.write_text('.pragma library\nvar data = ' + json.dumps({'layers': dict(sorted(rects.items())), 'booksDown': books}, separators=(',', ':')) + '\n')
+    known.write_text('.pragma library\nvar data = ' + json.dumps({'layers': dict(sorted(rects.items())), 'pets': pets.facts(), 'booksHigh': round(P(54.5, 0, 16)[1] - P(54.5, 4.7, 16)[1], 1)}, separators=(',', ':')) + '\n')
     geometry()
     print(len(names), 'layers')

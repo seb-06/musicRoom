@@ -22,6 +22,8 @@ Item {
     property real lyricClock: 0
     property var weather: ({})
     property int frameInterval: 33
+    property alias sleeper: sleeper
+    property alias tonearm: tonearm
     signal recordClicked
 
     readonly property var inRoom: settings.room
@@ -37,16 +39,18 @@ Item {
             sum = (sum * 31 + key.charCodeAt(i)) % 65521;
         return views[sum % views.length];
     }
-    readonly property string pet: {
-        const coats = Object.keys(Painted.data.layers).filter(n => n.startsWith("pet-" + onDesk.pet + "-"));
-        const wanted = "pet-" + onDesk.pet + "-" + onDesk.coat;
-        return coats.includes(wanted) ? wanted : coats[0] ?? "";
-    }
+    readonly property var pet: Painted.data.pets[onDesk.pet] ?? null
+    readonly property string place: onDesk.place === "left" ? "left" : "right"
+    readonly property var pose: pet?.[place] ?? null
+    readonly property string petName: pet ? "pet-" + onDesk.pet + "-" + (pet.coats.includes(onDesk.coat) ? onDesk.coat : pet.coats[0]) + "-" + place : ""
+    readonly property bool books: onDesk.books && !(pet && place === "right" && !pet.small)
+    readonly property bool crate: onDesk.crate && !(pet && place === "left")
+    readonly property real drop: pet?.small && place === "right" && !books ? Painted.data.booksHigh : 0
 
     readonly property real unit: Math.max(width / 1920, height / 1080)
     readonly property real density: Screen.devicePixelRatio
     readonly property var palette: Palette.build(artColors, settings.colour.strength)
-    readonly property bool ready: pictures.ready && masks.ready && petLayer.ready
+    readonly property bool ready: pictures.ready && masks.ready && petLayer.ready && earLayer.ready
 
     property real time: 0
     property real spin: 0
@@ -71,12 +75,13 @@ Item {
             last = now;
             root.time = (root.time + dt) % 3600;
             root.spin = (root.spin + dt * root.speed * root.deck.rpm * Math.PI / 30) % (Math.PI * 2);
+            sleeper.advance(dt);
         }
     }
 
     readonly property var layers: ["view-" + view, "window-" + inRoom.window, "table", inRoom.lamps === "none" ? "" : "lamps-" + inRoom.lamps,
         settings.covers.sleeves === "none" ? "sleeves-one" : "sleeves-three", onDesk.plant ? "plant" : "", "turntable-" + deck.finish,
-        onDesk.books ? "books" : "", onDesk.crate ? "crate" : "", onDesk.mug ? "mug" : ""]
+        books ? "books" : "", crate ? "crate" : "", onDesk.mug ? "mug" : ""]
 
     component Baked: ShaderEffectSource {
         visible: false
@@ -103,26 +108,45 @@ Item {
         sourceItem: masks
     }
 
-    Item {
-        id: petStage
-        readonly property var box: Painted.data.layers[root.pet] ?? [0, 0, 0, 0]
-        x: box[0]
-        y: box[1]
-        width: Math.max(1, box[2])
-        height: Math.max(1, box[3])
+    readonly property var stage: [0, 516, 1920, 564]
+
+    component PetStage: Item {
+        property alias name: sheet.name
+        property alias ready: sheet.ready
+        width: root.stage[2]
+        height: root.stage[3]
         visible: false
         Layer {
-            id: petLayer
-            x: -petStage.x
-            y: -petStage.y
-            name: root.pet
+            id: sheet
+            y: root.drop - root.stage[1]
         }
     }
-    ShaderEffectSource {
-        id: petBake
+    component PetBake: ShaderEffectSource {
         visible: false
-        sourceItem: petStage
-        textureSize: Qt.size(Math.ceil(petStage.width * root.unit * root.density), Math.ceil(petStage.height * root.unit * root.density))
+        textureSize: Qt.size(Math.ceil(root.stage[2] * root.unit * root.density), Math.ceil(root.stage[3] * root.unit * root.density))
+    }
+    PetStage {
+        id: petLayer
+        name: root.petName
+    }
+    PetStage {
+        id: earLayer
+        name: root.pose?.root ? root.petName + "-ear" : ""
+    }
+    PetBake {
+        id: petBake
+        sourceItem: petLayer
+    }
+    PetBake {
+        id: earBake
+        sourceItem: earLayer
+    }
+
+    Sleeper {
+        id: sleeper
+        period: root.pet?.breath ?? 3
+        tempo: root.pet?.flick ?? [1, 1]
+        awake: root.animate && root.onDesk.alive && root.pet !== null
     }
 
     Covers {
@@ -131,7 +155,7 @@ Item {
         cell: Math.min(640, Math.ceil(424 * root.unit * root.density))
         urls: {
             const behind = root.settings.covers.sleeves === "history" ? root.history : [];
-            const crated = root.onDesk.crate ? root.crateArt : [];
+            const crated = root.crate ? root.crateArt : [];
             return [root.artUrl, behind[0] ?? "", behind[1] ?? "", ""].concat(crated.slice(0, 8));
         }
     }
@@ -164,6 +188,7 @@ Item {
         property var covers: coverBake
         property var arm: tonearm.picture
         property var pet: petBake
+        property var ear: earBake
 
         property real time: root.time
         property real spin: root.spin
@@ -178,18 +203,19 @@ Item {
         property real petals: root.view === "japan" && rain < 0.1 && snow < 0.1 ? 1 : 0
         property real beacon: root.view === "coast" ? 1 : 0
         property real sleeves: root.settings.covers.sleeves === "none" ? 1 : 3
-        property real crate: root.onDesk.crate ? 1 : 0
+        property real crate: root.crate ? 1 : 0
         property real steam: root.onDesk.mug ? 1 : 0
         property real vinyl: Math.max(0, ["black", "coloured", "marbled", "picture"].indexOf(root.deck.vinyl))
         property real grain: root.settings.colour.grain
-        property real breath: Math.sin(root.time * 1.25)
+        property real breath: sleeper.breath * (root.pet?.swell ?? 0)
         property real quiet: words.busy ? 1 : 0
         property point orb: root.weather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
-        property vector4d petFrame: {
-            const down = root.onDesk.books ? [0, 0] : Painted.data.booksDown;
-            return root.pet === "" ? Qt.vector4d(0, 0, 0, 0) : Qt.vector4d(petStage.x + down[0], petStage.y + down[1], petStage.width, petStage.height);
-        }
+        property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.petName === "" ? 0 : root.stage[2], root.stage[3])
+        property vector4d chest: root.pose ? Qt.vector4d(root.pose.chest[0], root.pose.chest[1], root.pose.chest[2] + root.drop, root.pose.chest[3]) : Qt.vector4d(0, 1, 0, 0)
+        property vector4d ears: root.pose?.root ? Qt.vector4d(root.pose.root[0], root.pose.root[1] + root.drop, sleeper.ear * turn, root.pose.reach) : Qt.vector4d(0, 0, 0, 0)
+        property real flap: sleeper.tip * turn
+        readonly property real turn: (root.pose?.twitch ?? 0) * Math.PI / 180
 
         component Ease: NumberAnimation {
             duration: root.instant ? 0 : 1600
@@ -338,7 +364,7 @@ Item {
 
         LyricsPane {
             id: words
-            x: 1014
+            x: root.settings.covers.sleeves === "none" ? 990 : 1036
             y: 68
             width: 590
             height: 540
@@ -362,6 +388,16 @@ Item {
             enabled: root.deck.click
             cursorShape: Qt.PointingHandCursor
             onClicked: root.recordClicked()
+        }
+
+        MouseArea {
+            readonly property var nap: root.pose ? [Math.min(root.pose.root?.[0] ?? root.pose.chest[0], root.pose.chest[0]) - 90, Math.max(root.pose.root?.[0] ?? root.pose.chest[0], root.pose.chest[0]) + 90] : [0, 0]
+            x: nap[0]
+            y: (root.pose?.chest[2] ?? 0) + root.drop - 150
+            width: nap[1] - nap[0]
+            height: 160
+            enabled: root.pet !== null && root.onDesk.alive
+            onClicked: sleeper.twitch()
         }
     }
 }

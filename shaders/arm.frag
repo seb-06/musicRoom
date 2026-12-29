@@ -106,8 +106,8 @@ vec2 fixed_(vec3 p) {
     add(hit, rod(k, vec3(0.0, 0.2, 0.0), tip, 0.18), CHROME);
     add(hit, rod(k, tip * 0.94, tip * 1.16, 0.38), ACCENT);
 
-    vec3 r = local(p - vec3(0.0, DECK - HUB, 0.0), PARKED) - vec3(13.0, 0.0, sideways(13.0));
-    float cradle = HUB - DECK + tilt(0.62) * 13.0 - TUBE - 0.22;
+    vec3 r = local(p - vec3(0.0, DECK - HUB, 0.0), PARKED) - vec3(15.6, 0.0, sideways(15.6));
+    float cradle = HUB - DECK + tilt(0.62) * 15.6 - TUBE - 0.22;
     add(hit, disc(r.xz, r.y - 0.20, 1.05, 0.20, 0.12), STEEL);
     add(hit, disc(r.xz, r.y - cradle * 0.5, 0.34, cradle * 0.5, 0.02), STEEL);
     add(hit, block(r - vec3(0.0, cradle - 0.04, 0.0), vec3(0.36, 0.26, 1.02), 0.16), BLACK);

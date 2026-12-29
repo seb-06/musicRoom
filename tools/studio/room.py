@@ -230,10 +230,10 @@ def turntable(finish):
         fill(P3(rounded(x - .95, x + .95, NEAR + 2.9, NEAR + 4.5, DECK + .02, .3)), (.10, 0, .2, .6))
         fill(P3(rounded(x - .85, x + .85, NEAR + 3.1, NEAR + 4.6, DECK + .3, .3)), (.62 if warm else .50, warm, .05))
     x = RIGHT - 3.4
-    fill(P3(rounded(x - .35, x + .35, NEAR + 2.4, NEAR + 13.4, DECK + .02, .3)), (.10, 0, .2))
-    for i in range(9):
-        stroke(line(P(x + 1.1, DECK, NEAR + 2.8 + i * 1.28), P(x + (2.1 if i % 4 == 0 else 1.6), DECK, NEAR + 2.8 + i * 1.28)), (.75 if finish != 'white' else .40, .2, .1, .8), 1.2)
-    box(x - 1.2, x + 1.2, DECK, DECK + .9, NEAR + 7.0, NEAR + 8.6, (.80, .40, 0), (.45, .2, .1))
+    fill(P3(rounded(x - .35, x + .35, NEAR + 1.9, NEAR + 10.6, DECK + .02, .3)), (.10, 0, .2))
+    for i in range(7):
+        stroke(line(P(x + 1.1, DECK, NEAR + 2.4 + i * 1.28), P(x + (2.1 if i % 3 == 0 else 1.6), DECK, NEAR + 2.4 + i * 1.28)), (.75 if finish != 'white' else .40, .2, .1, .8), 1.2)
+    box(x - 1.2, x + 1.2, DECK, DECK + .9, NEAR + 5.4, NEAR + 7.0, (.80, .40, 0), (.45, .2, .1))
 
 
 # mug
