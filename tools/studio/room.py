@@ -165,7 +165,7 @@ RADIUS = 15.2
 PIVOT = (TX + 18.0, 10.6)
 DIAL = (LEFT + 5.2, NEAR + 5.0)
 BUTTONS = (LEFT + 9.4, LEFT + 12.0)
-SLIDER = (RIGHT - 5.0, NEAR + 3.0, NEAR + 13.6)
+SLIDER = (RIGHT - 5.0, NEAR + 2.4, NEAR + 11.2)
 FINISH = {
     'walnut': dict(front=(wood(.24, .05), wood(.32, .16), wood(.44, .42)), frame=(wood(.33, .08), wood(.42, .18), wood(.56, .44)), top=((.34, .02, .28), (.42, .06, .25), (.58, .30, .25)), rim=wood(.80, .55), grain=True),
     'oak': dict(front=(wood(.40, .04), wood(.50, .14), wood(.64, .36)), frame=(wood(.50, .04), wood(.59, .12), wood(.74, .34)), top=((.15, 0, .15), (.20, .04, .12), (.30, .22, .12)), rim=wood(.94, .40), grain=True),
@@ -275,7 +275,7 @@ def controls():
         z = NEAR + 4.1
         out[name] = outline(rounded(bx - .95, bx + .95, z - .8, z + .8, DECK + .55, .35, 4))
     px, pz = PIVOT
-    out['lever'] = outline([(px + 2.2, DECK + 1, pz - 6.4), (px + 5.8, DECK + 1, pz - 6.4), (px + 5.8, DECK + 5.6, pz - .2), (px + 2.2, DECK + 5.6, pz - .2)])
+    out['lever'] = outline([(px + 2.2, DECK + 1, pz - 5.6), (px + 5.8, DECK + 1, pz - 5.6), (px + 5.8, DECK + 5.6, pz - .2), (px + 2.2, DECK + 5.6, pz - .2)])
     return out
 
 

@@ -19,10 +19,11 @@ const float HUB = 13.6;
 const float REACH = 25.6;
 const float TUBE = 0.50;
 const float PARKED = -0.0698;
-const float CLIP = 6.9;
+const float CLIP = 15.2;
+const float RESTED = 0.30;
 const vec2 SHELL = vec2(0.9272, 0.3746);
 
-const float POST = 0.0, PIVOT_ = 1.0, WEIGHT = 2.0, STUB = 3.0, TUBE_ = 4.0, COLLAR = 5.0, HEAD = 6.0, BLOCK = 7.0, STEM = 8.0, KNOB = 9.0, DARK = 10.0;
+const float POST = 0.0, PIVOT_ = 1.0, WEIGHT = 2.0, STUB = 3.0, TUBE_ = 4.0, COLLAR = 5.0, HEAD = 6.0, BLOCK = 7.0, STEM = 8.0, KNOB = 9.0, DARK = 10.0, FOOT = 11.0;
 const vec3 MOUNT = vec3(3.35, 0.0, -0.7);
 
 float block(vec3 p, vec3 b, float r) {
@@ -83,6 +84,22 @@ vec2 moving(vec3 p) {
     return hit;
 }
 
+vec3 stand(vec3 p) {
+    vec3 r = local(p, PARKED) - vec3(CLIP, 0.0, sideways(CLIP));
+    vec2 way = normalize(vec2(0.1, sideways(CLIP + 0.05) - sideways(CLIP - 0.05)));
+    return vec3(dot(r.xz, way), r.y, dot(r.xz, vec2(-way.y, way.x)));
+}
+
+void rest(inout vec2 hit, vec3 p) {
+    vec3 r = stand(p);
+    float ground = DECK - HUB, seat = tilt(RESTED) * CLIP - TUBE, half_ = (seat - 0.3 - ground) * 0.5;
+    add(hit, disc(r.xz, r.y - ground - 0.22, 1.25, 0.22, 0.05), FOOT);
+    add(hit, disc(r.xz, r.y - ground - half_, 0.42, half_, 0.02), FOOT);
+    add(hit, block(r - vec3(0.0, seat - 0.24, 0.0), vec3(0.50, 0.22, 1.06), 0.06), DARK);
+    add(hit, block(r - vec3(0.0, seat + 0.14, 0.84), vec3(0.50, 0.60, 0.22), 0.06), DARK);
+    add(hit, block(r - vec3(0.0, seat - 0.08, -0.84), vec3(0.50, 0.38, 0.22), 0.06), DARK);
+}
+
 vec2 fixed_(vec3 p) {
     vec2 hit = vec2(1e3, DARK);
     float floor_ = DECK + 1.3 - HUB;
@@ -100,17 +117,10 @@ vec2 fixed_(vec3 p) {
     float up = mix(-0.06, 0.78, lever);
     vec3 way = vec3(0.24 * cos(up), sin(up), -0.97 * cos(up));
     k.y -= 1.05;
-    add(hit, rod(k, vec3(0.0), way * 4.4, 0.27), STEM);
-    add(hit, rod(k, way * 4.2, way * 5.1, 0.56), KNOB);
+    add(hit, rod(k, vec3(0.0), way * 3.5, 0.27), STEM);
+    add(hit, rod(k, way * 3.4, way * 4.2, 0.56), KNOB);
 
-    vec3 r = local(p, PARKED);
-    float line = sideways(CLIP);
-    add(hit, block(r - vec3(5.4, floor_ - 0.28, line * 0.8), vec3(2.0, 0.24, 0.62), 0.05), DARK);
-    float cradle = tilt(0.62) * CLIP - TUBE - 0.24;
-    r -= vec3(CLIP, 0.0, line);
-    add(hit, block(r - vec3(0.0, (cradle + floor_) * 0.5, 0.0), vec3(0.34, (cradle - floor_) * 0.5, 0.42), 0.05), DARK);
-    add(hit, block(r - vec3(0.0, cradle - 0.02, 0.0), vec3(0.42, 0.24, 1.10), 0.05), DARK);
-    add(hit, block(vec3(r.x, r.y - cradle - 0.46, abs(r.z) - 0.86), vec3(0.42, 0.66, 0.24), 0.05), DARK);
+    rest(hit, p);
     return hit;
 }
 
@@ -145,6 +155,11 @@ vec3 paint(vec3 at, float part) {
             return lid(length(off), 0.78, vec2(0.44, 0.12), vec2(0.74, 0.36));
         return vec3(mix(vec2(0.14, 0.0), vec2(0.30, 0.10), across), 0.1);
     }
+    if (part == FOOT) {
+        if (up)
+            return lid(length(stand(p).xz), 1.04, vec2(0.44, 0.12), vec2(0.74, 0.36));
+        return vec3(mix(vec2(0.20, 0.0), vec2(0.46, 0.14), across), 0.1);
+    }
     if (part == WEIGHT) {
         vec3 q = local(p, angle);
         vec3 m = local(n, angle);
@@ -173,7 +188,9 @@ float shadow(vec3 at) {
     vec3 p = at - vec3(PIVOT.x, HUB, PIVOT.y);
     float t = 0.12, light = 1.0;
     for (int i = 0; i < 24; i++) {
-        float d = moving(p + dir * t).x;
+        vec2 hit = moving(p + dir * t);
+        rest(hit, p + dir * t);
+        float d = hit.x;
         light = min(light, 0.5 + 5.0 * d / (0.5 + t * 0.10));
         if (light < 0.0 || t > 8.5)
             break;

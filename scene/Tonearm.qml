@@ -13,7 +13,7 @@ Item {
     readonly property alias picture: baked
 
     readonly property real parked: -4
-    readonly property real cradle: 0.62
+    readonly property real cradle: 0.3
     readonly property bool moving: travel.running || lifting.running
 
     property real angle: parked
