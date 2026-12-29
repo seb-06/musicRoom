@@ -6,17 +6,21 @@ import Quickshell.Wayland
 import qs.Common
 import qs.Services
 import qs.Modules.Plugins
+import "core" as Core
+import "core/weather.js" as Weather
+import "scene" as Scene
 
 PluginComponent {
     id: root
 
-    readonly property bool recolor: pluginData.recolor ?? true
-    readonly property bool lyrics: pluginData.lyrics ?? true
-    readonly property string sky: pluginData.sky ?? "local"
-    readonly property int linger: Number(pluginData.linger ?? 20)
+    Core.Settings {
+        id: store
+    }
+    readonly property var conf: store.values
+    readonly property bool lyrics: conf?.text.lyrics ?? false
+    readonly property bool recolor: conf !== null && conf.colour.system && conf.colour.source === "cover"
 
     property bool suspended: false
-    property int coveredInterval: 0
     readonly property var player: MprisController.activePlayer
     readonly property bool musical: isMusic(player)
     readonly property bool playing: musical && player.isPlaying
@@ -25,10 +29,14 @@ PluginComponent {
     property real progress: 0
 
     function isMusic(p) {
-        if (!p || !p.trackTitle || !p.trackArtist)
+        if (!conf || !p || !p.trackTitle)
             return false;
         const name = ((p.dbusName ?? "") + " " + (p.identity ?? "")).toLowerCase();
-        if (/kdeconnect/.test(name))
+        if (/kdeconnect/.test(name) || conf.behaviour.ignore.some(w => w.trim() !== "" && name.includes(w.trim().toLowerCase())))
+            return false;
+        if (conf.behaviour.videos)
+            return true;
+        if (!p.trackArtist)
             return false;
         if (/firefox|zen|chrom|brave|vivaldi|opera|edge|mpv|vlc|celluloid|haruna/.test(name))
             return (p.trackAlbum ?? "") !== "";
@@ -38,7 +46,7 @@ PluginComponent {
     onPlayingChanged: playing ? lingerTimer.stop() : lingerTimer.restart()
     Timer {
         id: lingerTimer
-        interval: root.linger * 1000
+        interval: Math.max(50, (root.conf?.behaviour.linger ?? 20) * 1000)
     }
 
     property bool positionHeld: false
@@ -49,30 +57,58 @@ PluginComponent {
         }
         retheme.restart();
     }
+    function readProgress() {
+        progress = length > 0 ? Math.min(1, (player?.position ?? 0) / length) : 0;
+    }
     Timer {
         interval: 1000
         repeat: true
         triggeredOnStart: true
         running: root.showing
-        onTriggered: root.progress = root.length > 0 ? Math.min(1, (root.player?.position ?? 0) / root.length) : 0
+        onTriggered: root.readProgress()
     }
 
+    function skip(forward) {
+        if (forward && player?.canGoNext)
+            player.next();
+        else if (!forward && player?.canGoPrevious)
+            player.previous();
+    }
+
+    function jump(at) {
+        if (!player?.canSeek || length <= 0)
+            return;
+        player.position = at * length;
+        progress = at;
+    }
+
+    // lyrics ----------------------------------------------------------------
     LyricsSubscription {
         active: root.showing && root.lyrics
     }
     readonly property var words: LyricsService.controller
-    readonly property var lyricLines: root.lyrics && words.synced && words.state === "ready" ? words.lines : []
+    readonly property var lines: lyrics && words.synced && words.state === "ready" ? words.lines : []
+    readonly property real shift: (conf?.text.offset ?? 0) / 1000
     property real lyricClock: 0
+    property int lyricLine: -1
     Timer {
         interval: 60
         repeat: true
-        running: root.playing && root.showing && root.lyricLines.length > 0
-        onTriggered: root.lyricClock = root.words.shownTime()
+        running: root.playing && root.showing && root.lines.length > 0
+        onTriggered: {
+            root.lyricClock = root.words.shownTime() + root.shift;
+            if (root.shift === 0)
+                return;
+            let i = -1;
+            while (i + 1 < root.lines.length && root.lines[i + 1].t <= root.lyricClock + 0.05)
+                i++;
+            root.lyricLine = i;
+        }
     }
 
     // weather ---------------------------------------------------------------
     property bool weatherHeld: false
-    readonly property bool wantsWeather: showing && sky === "local"
+    readonly property bool wantsWeather: showing && conf !== null && (conf.room.weather === "local" || conf.room.time === "local")
     onWantsWeatherChanged: holdWeather(wantsWeather)
     function holdWeather(hold) {
         if (hold === weatherHeld)
@@ -81,7 +117,6 @@ PluginComponent {
         hold ? WeatherService.addRef() : WeatherService.removeRef();
     }
 
-    property string forced: ""
     property date now: new Date()
     Timer {
         interval: 60000
@@ -90,61 +125,32 @@ PluginComponent {
         running: root.showing
         onTriggered: root.now = new Date()
     }
-    readonly property var conditions: conditionsFor(forced !== "" ? forced : sky, WeatherService.weather, now)
-
-    function nightAt(date, fallbackDay) {
-        const sun = WeatherService.getSunTimes(date);
-        if (!sun?.sunrise || !sun?.sunset || isNaN(sun.sunrise.getTime()) || isNaN(sun.sunset.getTime()))
-            return fallbackDay ? 0 : 1;
-        const up = Math.min(date - sun.sunrise, sun.sunset - date) / 60000;
-        return Math.min(1, Math.max(0, 0.5 - up / 80));
+    readonly property var local: {
+        const weather = WeatherService.weather, sun = WeatherService.getSunTimes(now);
+        const stamp = t => t && !isNaN(t.getTime()) ? t.getTime() : 0;
+        return {
+            code: weather?.available ? weather.wCode : null,
+            rise: stamp(sun?.sunrise),
+            set: stamp(sun?.sunset)
+        };
     }
 
-    function conditionsFor(mode, weather, date) {
-        const base = {
-            rain: 1,
-            snow: 0,
-            fog: 0,
-            cloud: 0.2,
-            night: 0.5,
-            thunder: false,
-            moon: ((date.getTime() / 86400000 - 10962.76) / 29.530588853 % 1 + 1) % 1
-        };
-        if (mode === "rain")
-            return base;
-        const local = mode === "local";
-        if (local && !weather?.available)
-            return base;
-        const code = local ? weather.wCode : Number(mode);
-        const with_ = extra => Object.assign({}, base, {
-                rain: 0,
-                night: nightAt(date, weather?.isDay ?? true)
-            }, extra);
-        if (code <= 1)
-            return with_({ cloud: 0 });
-        if (code === 2)
-            return with_({ cloud: 0.35 });
-        if (code === 3)
-            return with_({ cloud: 0.95 });
-        if (code === 45 || code === 48)
-            return with_({ cloud: 0.8, fog: 1 });
-        if (code >= 51 && code <= 57)
-            return with_({ cloud: 0.8, rain: 0.55, fog: 0.15 });
-        if ([61, 66, 80].includes(code))
-            return with_({ cloud: 0.8, rain: 0.8 });
-        if ([63, 81].includes(code))
-            return with_({ cloud: 0.9, rain: 1.2 });
-        if ([65, 67, 82].includes(code))
-            return with_({ cloud: 1, rain: 1.8, fog: 0.15 });
-        if ((code >= 71 && code <= 77) || code === 85 || code === 86)
-            return with_({ cloud: 0.9, snow: [71, 77, 85].includes(code) ? 0.7 : 1, fog: 0.2 });
-        if (code >= 95)
-            return with_({ cloud: 1, rain: 1.8, fog: 0.15, thunder: true });
-        return with_({ cloud: 0.5 });
+    // covers ----------------------------------------------------------------
+    readonly property string art: TrackArtService.resolvedArtUrl
+    readonly property var colors: conf?.colour.source === "system" ? [Theme.primary, Theme.secondary, Theme.tertiary, Theme.surfaceContainer, Theme.surface] : TrackArtService.artwork.colors
+    Core.Library {
+        id: library
+        settings: root.conf?.covers ?? ({
+                sleeves: "none",
+                crate: "plain",
+                folder: "",
+                shuffle: "song"
+            })
+        song: root.showing ? [root.player?.trackTitle, root.player?.trackArtist].join("\n") : ""
+        playing: root.showing ? root.art : ""
     }
 
     // system colours --------------------------------------------------------
-    readonly property string art: TrackArtService.resolvedArtUrl
     property string themedArt: ""
     property string themedKey: ""
     onArtChanged: retheme.restart()
@@ -192,35 +198,63 @@ PluginComponent {
             Theme.generateSystemThemesFromCurrentTheme();
     }
 
+    // settings app ----------------------------------------------------------
+    readonly property var news: ({
+            title: player?.trackTitle ?? "",
+            artist: player?.trackArtist ?? "",
+            album: player?.trackAlbum ?? "",
+            art: musical ? art : "",
+            colors: Array.from(TrackArtService.artwork.colors ?? []).map(c => String(c)),
+            theme: [Theme.primary, Theme.secondary, Theme.tertiary, Theme.surfaceContainer, Theme.surface].map(c => String(c)),
+            player: player?.identity ?? "",
+            local: local,
+            length: length,
+            playing: playing,
+            showing: showing
+        })
+    onNewsChanged: tell.restart()
+    Timer {
+        id: tell
+        interval: 250
+        onTriggered: bulletin.setText(JSON.stringify(root.news))
+    }
+    FileView {
+        id: bulletin
+        path: Quickshell.env("XDG_RUNTIME_DIR") + "/musicroom.json"
+        printErrors: false
+    }
+
+    readonly property string command: decodeURIComponent(Qt.resolvedUrl("bin/musicroom").toString().replace("file://", ""))
+
     IpcHandler {
         target: "musicRoom"
         function toggle(): string {
             root.suspended = !root.suspended;
             return root.suspended ? "off" : "on";
         }
-        function weather(code: string): string {
-            root.forced = code === "local" ? "" : code;
-            return JSON.stringify(root.conditions);
-        }
-        function pace(covered: int): string {
-            root.coveredInterval = covered;
-            return String(covered);
+        function settings(): void {
+            Quickshell.execDetached([root.command]);
         }
         function status(): string {
             return JSON.stringify({
                 showing: root.showing,
                 playing: root.playing,
+                suspended: root.suspended,
+                player: root.player?.identity ?? "",
                 lyrics: root.words.state,
-                lines: root.lyricLines.length,
+                lines: root.lines.length,
+                covers: library.recent.length,
+                pictures: library.pictures.length,
                 themedArt: root.themedArt,
-                weather: WeatherService.weather?.available ? WeatherService.weather.wCode : -1,
-                conditions: root.conditions
+                local: root.local,
+                settings: store.error || store.problems
             });
         }
     }
 
+    // wallpaper -------------------------------------------------------------
     Variants {
-        model: Quickshell.screens
+        model: Quickshell.screens.filter(s => !root.conf?.behaviour.monitors.length || root.conf.behaviour.monitors.includes(s.name))
 
         PanelWindow {
             id: win
@@ -240,12 +274,40 @@ PluginComponent {
                 left: true
                 right: true
             }
+
+            component Spot: Region {
+                property int index
+                readonly property rect area: root.showing ? loader.item?.hot[index] ?? Qt.rect(0, 0, 0, 0) : Qt.rect(0, 0, 0, 0)
+                x: area.x
+                y: area.y
+                width: area.width
+                height: area.height
+            }
             mask: Region {
-                x: (win.width - 1920 * unit) / 2 + 790 * unit
-                y: (win.height - 1080 * unit) / 2 + 625 * unit
-                width: root.showing ? 500 * unit : 0
-                height: root.showing ? 270 * unit : 0
-                readonly property real unit: Math.max(win.width / 1920, win.height / 1080)
+                Spot {
+                    index: 0
+                }
+                Spot {
+                    index: 1
+                }
+                Spot {
+                    index: 2
+                }
+                Spot {
+                    index: 3
+                }
+                Spot {
+                    index: 4
+                }
+                Spot {
+                    index: 5
+                }
+                Spot {
+                    index: 6
+                }
+                Spot {
+                    index: 7
+                }
             }
 
             Connections {
@@ -262,7 +324,7 @@ PluginComponent {
             Loader {
                 id: loader
                 anchors.fill: parent
-                active: win.mapped
+                active: win.mapped && root.conf !== null
                 property bool settled: false
                 onLoaded: settle.restart()
                 onActiveChanged: if (!active)
@@ -283,21 +345,31 @@ PluginComponent {
                     onTriggered: loader.settled = true
                 }
 
-                sourceComponent: RoomScene {
+                sourceComponent: Scene.RoomScene {
+                    settings: root.conf
                     playing: root.playing
-                    animate: win.mapped && (!win.covered || root.coveredInterval > 0) && !IdleService.isShellLocked && !IdleService.monitorsOff && !CompositorService.fullscreenToplevelOnScreen(win.modelData)
-                    frameInterval: win.covered ? root.coveredInterval : 33
-                    artColors: TrackArtService.artwork.colors
+                    animate: win.mapped && !(win.covered && root.conf.behaviour.freeze) && !IdleService.isShellLocked && !IdleService.monitorsOff && !CompositorService.fullscreenToplevelOnScreen(win.modelData)
+                    frameInterval: Math.round(1000 / root.conf.behaviour.fps)
+                    artColors: root.colors
                     artUrl: root.art
+                    history: library.previous
+                    crateArt: library.crate
                     progress: root.progress
+                    length: root.length
+                    canNext: root.player?.canGoNext ?? false
+                    canPrevious: root.player?.canGoPrevious ?? false
+                    canSeek: root.player?.canSeek ?? false
                     title: root.player?.trackTitle ?? ""
-                    artist: [root.player?.trackArtist, root.player?.trackAlbum].filter(t => t).join(" · ")
-                    lines: root.lyricLines
-                    activeIndex: root.words.activeIndex
+                    artist: root.player?.trackArtist ?? ""
+                    album: root.player?.trackAlbum ?? ""
+                    lines: root.lines
+                    activeIndex: root.shift === 0 ? root.words.activeIndex : root.lyricLine
                     lyricClock: root.lyricClock
-                    showLyrics: root.lyrics
-                    weather: root.conditions
-                    onRecordClicked: root.player?.togglePlaying()
+                    weather: Weather.outside(root.conf.room, root.local, root.now)
+                    onToggle: root.player?.togglePlaying()
+                    onNext: root.skip(true)
+                    onPrevious: root.skip(false)
+                    onSeek: at => root.jump(at)
                 }
             }
         }

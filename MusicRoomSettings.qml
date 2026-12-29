@@ -1,44 +1,27 @@
 import QtQuick
+import Quickshell
+import qs.Common
+import qs.DCommon.Widgets
 import qs.Modules.Plugins
 
 PluginSettings {
     pluginId: "musicRoom"
 
-    ToggleSetting {
-        settingKey: "recolor"
-        label: "Recolour the system"
-        description: "Use the album cover as the matugen source while music plays, then go back to the wallpaper"
-        defaultValue: true
-    }
-    ToggleSetting {
-        settingKey: "lyrics"
-        label: "Lyrics"
-        description: "Show synced lyrics on the window"
-        defaultValue: true
-    }
-    SelectionSetting {
-        settingKey: "sky"
-        label: "Outside the window"
-        description: "Local weather uses the location and provider already set in the shell"
-        options: [
-            {
-                label: "Local weather",
-                value: "local"
-            },
-            {
-                label: "Always rain",
-                value: "rain"
-            }
-        ]
-        defaultValue: "local"
-    }
-    SliderSetting {
-        settingKey: "linger"
-        label: "Stay after pausing"
-        description: "Seconds before the normal wallpaper returns"
-        defaultValue: 20
-        minimum: 2
-        maximum: 120
-        unit: "s"
+    Column {
+        width: parent?.width ?? 0
+        spacing: Theme.spacingM
+
+        StyledText {
+            width: parent.width
+            text: "Room, pets, covers, turntable, lyrics and colours have their own app. Everything is saved in ~/.config/musicroom/settings.lua."
+            wrapMode: Text.WordWrap
+            color: Theme.surfaceVariantText
+            font.pixelSize: Theme.fontSizeMedium
+        }
+        DButton {
+            text: "Open settings"
+            iconName: "tune"
+            onClicked: Quickshell.execDetached([decodeURIComponent(Qt.resolvedUrl("bin/musicroom").toString().replace("file://", ""))])
+        }
     }
 }
