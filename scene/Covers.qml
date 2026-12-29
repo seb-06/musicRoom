@@ -25,7 +25,7 @@ Item {
         Image {
             id: shot
             anchors.fill: parent
-            visible: !jacket.active
+            opacity: jacket.active ? 0 : 1
             asynchronous: true
             mipmap: true
             fillMode: Image.PreserveAspectCrop
