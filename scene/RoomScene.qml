@@ -201,7 +201,7 @@ Item {
 
     component Sleeves: Jackets {
         z: crate ? 8.5 : 4.5
-        visible: !crate || root.crate
+        opacity: !crate || root.crate ? 1 : 0
         covers: coverBake
         plant: greenery
         drawn: root.printing
