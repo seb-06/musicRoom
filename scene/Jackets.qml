@@ -9,7 +9,7 @@ ShaderEffect {
     property var light: null
     property var covers
     property var plant
-    property bool finished: false
+    property real drawn: 0
     property bool shaded: false
     property real grid: 1
     property real count: 0
@@ -24,7 +24,6 @@ ShaderEffect {
 
     property real boxed: crate ? 1 : 0
     property real solid: mask ? 1 : 0
-    property real drawn: finished ? 1 : 0
     property real leaves: shaded ? 1 : 0
     property vector4d area: Qt.vector4d(box[0], box[1], box[2], box[3])
     property vector4d foliage: Qt.vector4d(green[0], green[1], green[2], green[3])

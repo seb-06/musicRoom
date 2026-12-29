@@ -127,6 +127,14 @@ local function check(entry, v)
     elseif entry.kind == 'number' then
         if type(v) ~= 'number' or v ~= v then return nil, show(v) .. ' is not a number' end
         return math.max(entry.low, math.min(entry.high, v))
+    elseif entry.kind == 'range' then
+        local two = type(v) == 'number' and { v, v } or v
+        if type(two) ~= 'table' or #two ~= 2 then return nil, show(v) .. ' is not two numbers' end
+        for _, x in ipairs(two) do
+            if type(x) ~= 'number' or x ~= x then return nil, show(x) .. ' is not a number' end
+        end
+        local a, b = math.max(entry.low, math.min(entry.high, two[1])), math.max(entry.low, math.min(entry.high, two[2]))
+        return { math.min(a, b), math.max(a, b) }
     elseif entry.kind == 'text' then
         if type(v) == 'string' then return v end
         return nil, show(v) .. ' is not text'
@@ -296,12 +304,13 @@ local function quote(s)
     return ('%q'):format(s):gsub('\\\n', '\\n'):gsub('\\9', '\\t')
 end
 
-local function literal(v)
+local literal
+function literal(v)
     if type(v) == 'string' then return (quote(v)) end
     if type(v) == 'number' then return ('%.14g'):format(v) end
     if type(v) ~= 'table' then return tostring(v) end
     local out = {}
-    for i, x in ipairs(v) do out[i] = (quote(x)) end
+    for i, x in ipairs(v) do out[i] = literal(x) end
     return #out == 0 and '{}' or '{ ' .. table.concat(out, ', ') .. ' }'
 end
 
@@ -313,6 +322,8 @@ local function line(entry, v)
         hint = table.concat(names, ', ')
     elseif entry.kind == 'number' then
         hint = ('%.14g to %.14g%s'):format(entry.low, entry.high, hint and ' ' .. hint or '')
+    elseif entry.kind == 'range' then
+        hint = ('%.14g to %.14g, %s'):format(entry.low, entry.high, hint)
     end
     return ('%s = %s,%s'):format(entry.key, literal(v), hint and ' -- ' .. hint or '')
 end

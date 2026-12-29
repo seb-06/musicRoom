@@ -191,7 +191,7 @@ void main() {
     float sheet = min(m.b, 1.0 - m.r);
 
     vec2 at = uv, jacket = uv;
-    if (sheet > 0.0 && sheet < 1.0) {
+    if (sheet > 0.0 && sheet < 0.99) {
         float low = sheet, high = sheet;
         for (int i = 0; i < 4; i++) {
             vec2 there = uv + (i < 2 ? vec2(0.0, float(i) * 2.0 - 1.0) : vec2(float(i) * 2.0 - 5.0, 0.0)) / vec2(textureSize(mask, 0));

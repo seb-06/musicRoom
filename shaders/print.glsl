@@ -10,6 +10,8 @@ vec3 blank(vec2 uv) {
 vec3 settled(vec3 c) {
     float l = dot(c, vec3(0.299, 0.587, 0.114));
     vec3 low = ambient(0.05), high = mix(ambient(0.96), glow(0.96), 0.40);
+    if (drawn > 1.5)
+        return mix(ambient(0.04 + 0.92 * l), glow(0.04 + 0.90 * l), 0.92 * smoothstep(0.22, 0.72, l));
     return mix(low + c * (high - low), mix(ambient(0.04 + 0.92 * l), glow(0.04 + 0.92 * l), 0.45 * smoothstep(0.30, 0.90, l)), 0.15);
 }
 

@@ -114,6 +114,38 @@ run('set', 'text.font=true')
 test('text that looks like something else', run('get', 'text.font') == 'true' and has(load_(), 'font = "true"'), load_())
 
 save(fresh)
+test('hints of the new settings', has(fresh, 'crate = "history", -- history, plain, folder') and has(fresh, 'drawn = false, -- experimental') and has(fresh, 'style = "painted", -- painted, paper, comic') and has(fresh, 'wear = { 0.2, 0.7 }, -- 0 to 1, every cover') and has(fresh, 'match = true, -- compare') and has(fresh, 'linger = 600, -- 0 to 86400 seconds'), fresh)
+for given, want in pairs({ ['[0.1,0.9]'] = '0.1, 0.9', ['0.4'] = '0.4, 0.4', ['[0.8,0.3]'] = '0.3, 0.8', ['[-1,3]'] = '0, 1', ['[1,1]'] = '1, 1' }) do
+    out, ok = run('set', 'covers.wear=' .. given)
+    test('range ' .. given, ok and has(load_(), 'wear = { ' .. want .. ' }, -- 0 to 1') and run('get', 'covers.wear') == want:gsub(', ', '\n'), out)
+end
+run('reset', 'covers.wear')
+test('range goes back', load_() == fresh, load_())
+for _, bad in ipairs({ 'covers.wear=much', 'covers.wear=[0.1]', 'covers.wear=[0.1,0.2,0.3]', 'covers.wear=["a","b"]', 'covers.wear=true', 'covers.style=oil' }) do
+    out, ok = run('set', bad)
+    test('refuses ' .. bad, not ok and load_() == fresh, out)
+end
+save('return { covers = { wear = 0.5 } }')
+out = run('json')
+test('one number is a range too', has(out, '"wear":[0.5,0.5]') and has(out, '"problems":[]') and has(out, '"locked":[]'), out)
+run('set', 'covers.wear=[0.5,0.6]')
+test('one number becomes two', load_() == 'return { covers = { wear = { 0.5, 0.6 } } }', load_())
+save('return { covers = { wear = { 0.2 }, style = 3 } }')
+out = run('json')
+test('half a range falls back', has(out, '"wear":[0.2,0.7]') and has(out, 'covers.wear: a table is not two numbers') and has(out, 'covers.style: 3 is not one of'), out)
+save('local much = 0.3 return { covers = { wear = { 0, much } } }')
+out = run('json')
+test('a range from code is locked', has(out, '"wear":[0,0.3]') and has(out, '"locked":["covers.wear"]'), out)
+
+local older = fresh:gsub('        drawn = [^\n]*\n', ''):gsub('        style = [^\n]*\n', ''):gsub('        wear = [^\n]*\n', ''):gsub('        match = [^\n]*\n', '')
+save(older)
+out = run('json')
+test('an older file gets the defaults', not has(older, 'drawn') and has(out, '"drawn":false') and has(out, '"style":"painted"') and has(out, '"wear":[0.2,0.7]') and has(out, '"match":true') and has(out, '"problems":[]'), out)
+out, ok = run('set', 'covers.drawn=true', 'covers.style=woodcut', 'covers.wear=[0.3,0.3]', 'text.match=false', 'behaviour.linger=86400')
+s = load_()
+test('new settings find their place', ok and s:find('shuffle = "song",[^\n]*\n        drawn = true, %-%- experimental\n        style = "woodcut",[^\n]*\n        wear = { 0.3, 0.3 },[^\n]*\n    },') and s:find('offset = 0,[^\n]*\n        match = false,') and has(s, 'linger = 86400,') and has(run('json'), '"problems":[]'), s)
+
+save(fresh)
 os.execute('cd ' .. dir .. ' && mv settings.lua real.lua && chmod 600 real.lua && ln -s real.lua settings.lua')
 run('set', 'desk.pet=hedgehog')
 local link = io.popen('readlink ' .. file .. '; stat -c %a ' .. dir .. '/real.lua; ls ' .. dir .. ' | wc -l'):read('a')

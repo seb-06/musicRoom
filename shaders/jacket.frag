@@ -6,9 +6,12 @@ layout(std140, binding = 0) uniform buf {
     mat4 qt_Matrix;
     float qt_Opacity;
     float size;
-    float wear;
+    float style;
+    float least;
+    float most;
     float bare;
     float flatOnly;
+    float place;
     float girth;
     float lid;
     float peek;
@@ -16,6 +19,8 @@ layout(std140, binding = 0) uniform buf {
     vec4 spot;
 };
 layout(binding = 1) uniform sampler2D source;
+layout(binding = 2) uniform sampler2D brushed;
+layout(binding = 3) uniform sampler2D mark;
 
 #include "noise.glsl"
 #include "sheet.glsl"
@@ -25,6 +30,7 @@ const vec3 CORE = vec3(0.93, 0.90, 0.85);
 const vec3 INSIDE = vec3(0.07, 0.06, 0.06);
 
 float seed;
+float wear;
 float pixel;
 
 float pick(float k) { return hash(vec2(k * 7.31 + seed * 41.0, seed * 97.0 - k * 3.17)); }
@@ -33,66 +39,12 @@ float inked(float d) { return clamp(d / pixel + 0.5, 0.0, 1.0); }
 float grey(vec3 c) { return dot(c, vec3(0.299, 0.587, 0.114)); }
 float from(float start) { return smoothstep(start, start + 0.30, wear); }
 
-vec3 painted(vec2 uv) {
-    const int R = 7;
-    const float ZETA = 0.29, ETA = 3.74;
-    vec4 mean[8];
-    vec3 square[8];
-    for (int k = 0; k < 8; k++) {
-        mean[k] = vec4(0.0);
-        square[k] = vec3(0.0);
-    }
-    for (int y = -R; y <= R; y++) {
-        for (int x = -R; x <= R; x++) {
-            vec2 v = vec2(float(x), float(y)) / float(R);
-            float far = dot(v, v);
-            if (far > 1.0)
-                continue;
-            vec3 c = textureLod(source, clamp(uv + vec2(float(x), float(y)) / size, 0.002, 0.998), 0.0).rgb;
-            float w[8];
-            float sum = 0.0;
-            for (int turn = 0; turn < 2; turn++) {
-                float xx = ZETA - ETA * v.x * v.x, yy = ZETA - ETA * v.y * v.y;
-                vec4 z = max(vec4(v.y + xx, -v.x + yy, -v.y + xx, v.x + yy), 0.0);
-                z *= z;
-                w[turn] = z.x;
-                w[turn + 2] = z.y;
-                w[turn + 4] = z.z;
-                w[turn + 6] = z.w;
-                sum += z.x + z.y + z.z + z.w;
-                v = 0.70710678 * vec2(v.x - v.y, v.x + v.y);
-            }
-            float g = exp(-3.125 * far) / sum;
-            for (int k = 0; k < 8; k++) {
-                float much = w[k] * g;
-                mean[k] += vec4(c, 1.0) * much;
-                square[k] += c * c * much;
-            }
-        }
-    }
-    vec4 sum = vec4(0.0);
-    for (int k = 0; k < 8; k++) {
-        vec3 m = mean[k].rgb / mean[k].w;
-        vec3 s = abs(square[k] / mean[k].w - m * m);
-        float w = 1.0 / (1.0 + pow(8000.0 * (s.r + s.g + s.b), 4.0));
-        sum += vec4(m, 1.0) * w;
-    }
-    return sum.rgb / sum.w;
-}
-
-vec3 stepped(vec3 c) {
-    float l = grey(c);
-    float at = pow(l, 0.72) * 6.0, low = floor(at);
-    float to = pow((low + smoothstep(0.36, 0.64, at - low)) / 6.0, 1.0 / 0.72);
-    vec3 even = c * mix(1.0, (to + 0.012) / (l + 0.012), 0.72);
-    return clamp(mix(vec3(grey(even)), even, 1.10), 0.0, 1.0);
-}
+#include "styles.glsl"
 
 vec3 print(vec2 uv) {
     if (bare > 0.5)
         return mix(ground.rgb, spot.rgb, smoothstep(0.306, 0.303, distance(uv, vec2(0.5, 0.46))));
-    vec3 c = painted(uv), sharp = textureLod(source, clamp(uv, 0.002, 0.998), 0.0).rgb;
-    return stepped(mix(c, sharp, smoothstep(0.07, 0.19, abs(grey(sharp) - grey(c)))));
+    return styled(uv);
 }
 
 vec2 corner(int i, vec2 q) { return vec2(i % 2 == 0 ? q.x : WIDE - q.x, i < 2 ? q.y : WIDE - q.y); }
@@ -212,8 +164,9 @@ void main() {
     }
     vec2 uv = SHEET.xy + qt_TexCoord0 * SHEET.zw, q = uv * WIDE;
     pixel = SHEET.z * WIDE / size;
-    vec3 a = textureLod(source, vec2(0.23, 0.31), 0.0).rgb, b = textureLod(source, vec2(0.71, 0.64), 0.0).rgb, d = textureLod(source, vec2(0.52, 0.12), 0.0).rgb;
-    seed = bare > 0.5 ? fract(ground.r * 7.7 + ground.g * 3.1 + girth * 11.0) : fract(dot(a, vec3(12.9898, 78.233, 37.719)) + dot(b, vec3(39.346, 11.135, 83.155)) + dot(d, vec3(73.156, 52.235, 9.151)));
+    vec3 a = texelFetch(mark, ivec2(1, 2), 0).rgb, b = texelFetch(mark, ivec2(5, 4), 0).rgb, d = texelFetch(mark, ivec2(3, 6), 0).rgb;
+    seed = bare > 0.5 ? fract(place * 0.137 + 0.21) : fract(dot(a, vec3(12.9898, 78.233, 37.719)) + dot(b, vec3(39.346, 11.135, 83.155)) + dot(d, vec3(73.156, 52.235, 9.151)));
+    wear = mix(least, most, pick(400.0));
 
     vec2 back = vec2(girth, -lid) * WIDE;
     float front = outline(q), board = front, inner = front, whole = front;

@@ -37,7 +37,7 @@ void find(mat3 plane, vec2 p) {
 float inked(float d) { return clamp(d / grid + 0.5, 0.0, 1.0); }
 
 float dark(float below, bool first) {
-    float at = below / (first ? 170.0 : 44.0);
+    float at = below / (first ? 170.0 : 38.0);
     return first ? 0.30 * clamp((at - 0.35) / 0.65, 0.0, 1.0) : at < 0.35 ? 0.05 * max(at, 0.0) / 0.35 : mix(0.05, 0.78, min(1.0, (at - 0.35) / 0.65));
 }
 
@@ -120,5 +120,7 @@ void main() {
         vec4 one = drawn > 0.5 ? jacket(i, p, shadow) : classic(i, p, boxed > 0.5 ? TONES[i] : PLAIN[i], shadow);
         sum += one * (1.0 - sum.a);
     }
+    if (sum.a > 0.98)
+        sum /= sum.a;
     fragColor = (solid > 0.5 ? vec4(0.0, 0.0, 1.0, 1.0) * sum.a : sum) * qt_Opacity;
 }

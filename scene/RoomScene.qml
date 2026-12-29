@@ -188,6 +188,7 @@ Item {
         books ? "books" : "", crate ? "crate-back" : "", crate ? "crate" : ""]
 
     readonly property bool drawn: settings.covers.drawn ?? false
+    readonly property int printing: !drawn ? 0 : settings.covers.style === "twotone" ? 2 : 1
     readonly property int standing: settings.covers.sleeves === "none" ? 1 : 3
     function bare(tones) {
         return "plain:" + tones.map(t => String(Palette.tone(palette, t[0], t[1]))).join(":");
@@ -203,7 +204,7 @@ Item {
         visible: !crate || root.crate
         covers: coverBake
         plant: greenery
-        finished: root.drawn
+        drawn: root.printing
         shaded: root.onDesk.plant
         grid: 1 / (root.unit * root.density)
         count: crate ? 8 : root.standing
@@ -317,7 +318,8 @@ Item {
             return seen.map((url, i) => url !== "" || i === 3 ? url : i === 0 ? root.bare([[0.50, 0], [0.50, 0.9]]) : i < root.standing ? root.bare([plain.standing[i], plain.standing[i]]) : i > 3 && root.crate ? root.bare([plain.boxed[i - 4], plain.boxed[i - 4]]) : "");
         }
         drawn: root.drawn
-        wear: root.settings.covers.wear ?? 0
+        style: root.settings.covers.style ?? "painted"
+        wear: root.settings.covers.wear ?? [0, 0]
     }
     ShaderEffectSource {
         id: coverBake
@@ -369,7 +371,7 @@ Item {
         property real grain: root.settings.colour.grain
         property real breath: sleeper.breath * (root.pet?.swell ?? 0)
         property real quiet: 0
-        property real drawn: root.drawn ? 1 : 0
+        property real drawn: root.printing
         property point orb: root.seenWeather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
         property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.stage[2], root.stage[3])

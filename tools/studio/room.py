@@ -86,6 +86,7 @@ def table():
     for x in (300, 960, 1620):
         stroke(line((x, edge + 16), (x, 1080)), wood(.07), 4)
         stroke(line((x + 4, edge + 18), (x + 4, 1080)), wood(.24), 1.4)
+    shadow([(LEFT - 5, 0, NEAR - 5), (RIGHT - 1, 0, NEAR - 4), (RIGHT + 1, 0, FAR), (LEFT - 4, 0, FAR)], .62, 6)
 
 
 # lamps
@@ -172,7 +173,6 @@ def grain(r, count, along, across, tones, wide):
 
 def turntable(finish):
     style = FINISH[finish]
-    shadow([(LEFT - 5, 0, NEAR - 5), (RIGHT - 1, 0, NEAR - 4), (RIGHT + 1, 0, FAR), (LEFT - 4, 0, FAR)], .62, 6)
     for x in (LEFT + 5, RIGHT - 5):
         dome(x, 0, NEAR + 4, 2.7, 1.5, (.07, 0, .2), (.1, 0, .2))
         fill(circ(x, .5, NEAR + 4, 2.75), (.20, .06, .2, .5))

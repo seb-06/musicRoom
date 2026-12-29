@@ -1,6 +1,7 @@
 local function pick(key, ...) return { key = key, kind = 'pick', default = (...), options = { ... } } end
 local function flag(key, default, hint) return { key = key, kind = 'flag', default = default, hint = hint } end
 local function number(key, default, low, high, hint) return { key = key, kind = 'number', default = default, low = low, high = high, hint = hint } end
+local function range(key, from, to, low, high, hint) return { key = key, kind = 'range', default = { from, to }, low = low, high = high, hint = hint } end
 local function text(key, default, hint) return { key = key, kind = 'text', default = default, hint = hint } end
 local function list(key, hint) return { key = key, kind = 'list', default = {}, hint = hint } end
 
@@ -41,7 +42,8 @@ return {
         text('folder', '', 'pictures for the record box'),
         pick('shuffle', 'song', 'never'),
         flag('drawn', false, 'experimental'),
-        number('wear', 0.5, 0, 1),
+        pick('style', 'painted', 'paper', 'comic', 'watercolour', 'woodcut', 'dots', 'twotone', 'original'),
+        range('wear', 0.2, 0.7, 0, 1, 'every cover gets its own in between'),
     },
     { key = 'turntable',
         pick('finish', 'walnut', 'oak', 'white', 'black'),
