@@ -5,6 +5,7 @@ Column {
 
     property string path
     property string label: ""
+    property string note: ""
     property var options: []
     property bool usable: true
     readonly property bool fixed: Hub.locked(path)
@@ -12,10 +13,22 @@ Column {
     width: parent?.width ?? 0
     spacing: 10
 
-    Label {
+    Column {
         visible: root.label !== ""
-        text: root.label
-        font.weight: Font.Medium
+        width: parent.width
+        spacing: 2
+        Label {
+            text: root.label
+            font.weight: Font.Medium
+        }
+        Label {
+            visible: root.note !== ""
+            width: parent.width
+            text: root.note
+            color: Hub.dim
+            font.pixelSize: 13
+            wrapMode: Text.WordWrap
+        }
     }
     Lock {
         visible: root.fixed

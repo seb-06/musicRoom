@@ -44,7 +44,8 @@ Page {
         title: "Movement"
         Chips {
             path: "behaviour.fps"
-            label: "Pictures per second"
+            label: "Frames per second"
+            note: "Fewer frames need less power"
             options: [15, 24, 30, 60].map(n => ({
                         value: n,
                         label: String(n)
