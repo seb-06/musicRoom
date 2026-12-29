@@ -50,7 +50,7 @@ Item {
     readonly property real unit: Math.max(width / 1920, height / 1080)
     readonly property real density: Screen.devicePixelRatio
     readonly property var palette: Palette.build(artColors, settings.colour.strength)
-    readonly property bool ready: pictures.ready && masks.ready && petLayer.ready && earLayer.ready
+    readonly property bool ready: pictures.ready && masks.ready && petLayer.ready && earLayer.ready && frontLayer.ready
 
     property real time: 0
     property real spin: 0
@@ -81,7 +81,7 @@ Item {
 
     readonly property var layers: ["view-" + view, "window-" + inRoom.window, "table", inRoom.lamps === "none" ? "" : "lamps-" + inRoom.lamps,
         settings.covers.sleeves === "none" ? "sleeves-one" : "sleeves-three", onDesk.plant ? "plant" : "", "turntable-" + deck.finish,
-        books ? "books" : "", crate ? "crate" : "", onDesk.mug ? "mug" : ""]
+        books ? "books" : "", crate ? "crate" : ""]
 
     component Baked: ShaderEffectSource {
         visible: false
@@ -110,36 +110,47 @@ Item {
 
     readonly property var stage: [0, 516, 1920, 564]
 
-    component PetStage: Item {
+    component LowStage: Item {
         property alias name: sheet.name
         property alias ready: sheet.ready
+        property real drop: root.drop
         width: root.stage[2]
         height: root.stage[3]
         visible: false
         Layer {
             id: sheet
-            y: root.drop - root.stage[1]
+            y: drop - root.stage[1]
         }
     }
-    component PetBake: ShaderEffectSource {
+    component LowBake: ShaderEffectSource {
         visible: false
         textureSize: Qt.size(Math.ceil(root.stage[2] * root.unit * root.density), Math.ceil(root.stage[3] * root.unit * root.density))
     }
-    PetStage {
+    LowStage {
         id: petLayer
         name: root.petName
     }
-    PetStage {
+    LowStage {
         id: earLayer
         name: root.pose?.root ? root.petName + "-ear" : ""
     }
-    PetBake {
+    LowStage {
+        id: frontLayer
+        name: root.onDesk.mug ? "mug" : ""
+        drop: 0
+    }
+    LowBake {
         id: petBake
         sourceItem: petLayer
     }
-    PetBake {
+    LowBake {
         id: earBake
         sourceItem: earLayer
+    }
+
+    LowBake {
+        id: frontBake
+        sourceItem: frontLayer
     }
 
     Sleeper {
@@ -189,6 +200,7 @@ Item {
         property var arm: tonearm.picture
         property var pet: petBake
         property var ear: earBake
+        property var front: frontBake
 
         property real time: root.time
         property real spin: root.spin
@@ -211,7 +223,8 @@ Item {
         property real quiet: words.busy ? 1 : 0
         property point orb: root.weather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
-        property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.petName === "" ? 0 : root.stage[2], root.stage[3])
+        property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.stage[2], root.stage[3])
+        property real pets: root.petName === "" ? 0 : 1
         property vector4d chest: root.pose ? Qt.vector4d(root.pose.chest[0], root.pose.chest[1], root.pose.chest[2] + root.drop, root.pose.chest[3]) : Qt.vector4d(0, 1, 0, 0)
         property vector4d ears: root.pose?.root ? Qt.vector4d(root.pose.root[0], root.pose.root[1] + root.drop, sleeper.ear * turn, root.pose.reach) : Qt.vector4d(0, 0, 0, 0)
         property real flap: sleeper.tip * turn

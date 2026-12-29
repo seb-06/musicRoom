@@ -9,7 +9,7 @@ Item {
     property bool animate: true
     property real unit: 1
     property int patience: 8000
-    readonly property var frame: [1040, 545, 470, 400]
+    readonly property var frame: [1030, 530, 480, 420]
     readonly property alias picture: baked
 
     readonly property real parked: -4
@@ -23,7 +23,7 @@ Item {
 
     function angleFor(at) {
         const reach = 25.6, outer = 14.4, inner = 6.3;
-        const dx = 28.7 - 5.5, dz = 10.6 - 0.4;
+        const dx = 28.5 - 5.5, dz = 10.6 - 0.4;
         const radius = outer + (inner - outer) * Math.min(1, Math.max(0, at));
         const d = Math.hypot(dx, dz);
         return -(Math.atan2(dx, dz) - Math.acos((reach * reach + d * d - radius * radius) / (2 * reach * d))) * 180 / Math.PI;

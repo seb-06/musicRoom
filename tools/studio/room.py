@@ -162,13 +162,22 @@ TX, DECK = 10.5, 8.2
 LEFT, RIGHT, NEAR, FAR = TX - 24, TX + 24, -19.0, 18.5
 SPINDLE = (TX - 5.0, 11.4, 0.4)
 RADIUS = 15.2
-PIVOT = (TX + 18.2, 10.6)
+PIVOT = (TX + 18.0, 10.6)
+DIAL = (LEFT + 5.2, NEAR + 5.0)
+BUTTONS = (LEFT + 9.4, LEFT + 12.0)
+SLIDER = (RIGHT - 5.0, NEAR + 3.0, NEAR + 13.6)
 FINISH = {
-    'walnut': dict(front=(wood(.24, .05), wood(.32, .16), wood(.44, .42)), top=((.34, .02, .28), (.42, .06, .25), (.58, .30, .25)), rim=(.74, .35, .4), grain=True),
-    'oak': dict(front=(wood(.40, .04), wood(.50, .14), wood(.64, .36)), top=(wood(.46, .03), wood(.55, .10), wood(.70, .30)), rim=wood(.86, .35), grain=True, boards=True),
+    'walnut': dict(front=(wood(.24, .05), wood(.32, .16), wood(.44, .42)), frame=(wood(.33, .08), wood(.42, .18), wood(.56, .44)), top=((.34, .02, .28), (.42, .06, .25), (.58, .30, .25)), rim=wood(.80, .55), grain=True),
+    'oak': dict(front=(wood(.40, .04), wood(.50, .14), wood(.64, .36)), frame=(wood(.50, .04), wood(.59, .12), wood(.74, .34)), top=((.15, 0, .15), (.20, .04, .12), (.30, .22, .12)), rim=wood(.94, .40), grain=True),
     'white': dict(front=((.62, .04, .1), (.72, .10, .1), (.86, .32, .1)), top=((.80, .03, .08), (.87, .08, .06), (.95, .26, .04)), rim=(1, .3, 0)),
-    'black': dict(front=((.07, 0, .1), (.10, .03, .1), (.17, .22, .1)), top=((.12, 0, .1), (.17, .04, .1), (.27, .26, .1)), rim=(.55, .35, .1)),
+    'black': dict(front=((.07, 0, .1), (.10, .03, .1), (.17, .22, .1)), top=((.12, 0, .1), (.17, .04, .1), (.27, .26, .1)), rim=(.62, .38, .1)),
 }
+
+
+def grain(r, count, along, across, tones, wide):
+    for _ in range(count):
+        at, start, length = r.uniform(*across), r.uniform(along[0] - 4, along[1] - 3), r.uniform(4, 22)
+        yield [(start + length * i / 6, at + .09 * math.sin(i * 1.3 + at * 3)) for i in range(7)], r.choice(tones), r.uniform(*wide)
 
 
 def turntable(finish):
@@ -191,18 +200,39 @@ def turntable(finish):
                 stroke(curve(pts), (max(.05, b[0] + r.choice((-.16, -.12, .18))), .1, 1, .45), r.uniform(.8, 2.2))
         low = P(0, 1.3, NEAR)[1]
         fill(rect(x0 - 20, low - 26, x1 - x0 + 40, 30), lin(0, low - 26, 0, low, (0, wood(.03) + (0,)), (1, wood(.03) + (.5,))))
-    top = style['top']
-    fill(P3(deck), lin(*P(LEFT, DECK, NEAR), *P(RIGHT, DECK, FAR), (0, top[0]), (.5, top[1]), (1, top[2])))
-    if style.get('boards'):
+    top, r = style['top'], rng(8)
+    slope = lambda tones: lin(*P(LEFT, DECK, NEAR), *P(RIGHT, DECK, FAR), (0, tones[0]), (.5, tones[1]), (1, tones[2]))
+    if 'frame' in style:
+        frame, wide = style['frame'], 1.75
+        fill(P3(deck), slope(frame))
+        inner = (LEFT + wide, RIGHT - wide, NEAR + wide, FAR - wide)
+        dark, pale = max(.05, frame[1][0] - .13), min(1, frame[1][0] + .15)
+        sides = (
+            ([(LEFT, NEAR), (RIGHT, NEAR), (inner[1], inner[2]), (inner[0], inner[2])], 0, (LEFT, RIGHT), (NEAR, inner[2]), 26),
+            ([(LEFT, FAR), (RIGHT, FAR), (inner[1], inner[3]), (inner[0], inner[3])], 0, (LEFT, RIGHT), (inner[3], FAR), 22),
+            ([(LEFT, NEAR), (inner[0], inner[2]), (inner[0], inner[3]), (LEFT, FAR)], 1, (NEAR, FAR), (LEFT, inner[0]), 18),
+            ([(RIGHT, NEAR), (inner[1], inner[2]), (inner[1], inner[3]), (RIGHT, FAR)], 1, (NEAR, FAR), (inner[1], RIGHT), 18),
+        )
         with clip(P3(deck)):
-            r = rng(8)
-            for _ in range(150):
-                z, x, length = r.uniform(NEAR, FAR), r.uniform(LEFT - 6, RIGHT - 4), r.uniform(5, 24)
-                stroke(curve([P(x + length * i / 6, DECK, z + .12 * math.sin(i + x)) for i in range(7)]), wood(top[1][0] + r.choice((-.13, -.09, .14)), .06) + (r.uniform(.25, .5),), r.uniform(.8, 1.9))
-    front = [p for p in deck if p[2] <= NEAR + 1.6]
-    front.sort(key=lambda p: p[0])
-    stroke(poly([P(*p) for p in front], False), style['rim'], 2.4)
-    stroke(P3(rounded(LEFT + .5, RIGHT - .5, NEAR + .5, FAR - .5, DECK, 1.4)), (min(1, top[1][0] + .20), .16, .2, .5), 1.3)
+            for corners, upright, along, across, count in sides:
+                with clip(P3([(x, DECK, z) for x, z in corners])):
+                    for pts, tone, w in grain(r, count, along, across, (dark, dark + .04, pale), (.8, 1.8)):
+                        stroke(curve([P(v, DECK, u) if upright else P(u, DECK, v) for u, v in pts]), wood(tone, .10) + (.5,), w)
+            for x, z, u, v in ((LEFT, NEAR, 0, 2), (RIGHT, NEAR, 1, 2), (LEFT, FAR, 0, 3), (RIGHT, FAR, 1, 3)):
+                stroke(line(P(x, DECK, z), P(inner[u], DECK, inner[v])), wood(.10) + (.55,), 1.2)
+        plate = lambda grow, y=DECK: rounded(inner[0] - grow, inner[1] + grow, inner[2] - grow, inner[3] + grow, y, .8 + grow)
+        fill(P3(plate(.16)), wood(.05) + (.85,))
+        fill(P3(plate(0)), slope(top))
+        stroke(P3(plate(-.10)), (min(1, top[1][0] + .30), top[2][1], .1, .55), 1.2)
+    else:
+        fill(P3(deck), slope(top))
+        stroke(P3(rounded(LEFT + 1.2, RIGHT - 1.2, NEAR + 1.2, FAR - 1.2, DECK, 1.0)), (min(1, top[1][0] + .20), .16, .2, .35), 1.2)
+    edge = [P(*q) for q in deck]
+    stroke(poly(edge), style['rim'] + (.60,), 1.6)
+    right = [P(*q) for q in deck if q[0] >= RIGHT - 1.6 and q[2] < FAR - 1.6]
+    stroke(poly(sorted(right, key=lambda q: q[1]), False), style['rim'] + (.55,), 1.8)
+    front = sorted((q for q in deck if q[2] <= NEAR + 1.6), key=lambda q: q[0])
+    stroke(poly([P(*q) for q in front], False), style['rim'], 2.4)
 
     rx, ry, rz = SPINDLE
     for i in range(5):
@@ -220,46 +250,77 @@ def turntable(finish):
 
     metal = (.24, .03, .1) if finish != 'white' else (.56, .06, .05)
     px, pz = PIVOT
-    fill(circ(px - .5, DECK + .02, pz - .6, 5.0), (.08, 0, .2, .45))
-    dome(px, DECK, pz, 4.4, 1.3, metal, (metal[0] + .16, .14, .1), (.72, .45, .1), 6)
-    x, z = LEFT + 4.2, NEAR + 4.2
-    fill(circ(x - .2, DECK + .02, z - .3, 2.2), (.08, 0, .2, .5))
-    dome(x, DECK, z, 1.9, .6, (.40, .05, .1), (.66, .22, .05), (.86, .4, 0), 4)
-    for i, warm in ((0, .9), (1, 0)):
-        x = LEFT + 8.2 + i * 2.5
-        fill(P3(rounded(x - .95, x + .95, NEAR + 2.9, NEAR + 4.5, DECK + .02, .3)), (.10, 0, .2, .6))
-        fill(P3(rounded(x - .85, x + .85, NEAR + 3.1, NEAR + 4.6, DECK + .3, .3)), (.62 if warm else .50, warm, .05))
-    x = RIGHT - 3.4
-    fill(P3(rounded(x - .35, x + .35, NEAR + 1.9, NEAR + 10.6, DECK + .02, .3)), (.10, 0, .2))
-    for i in range(7):
-        stroke(line(P(x + 1.1, DECK, NEAR + 2.4 + i * 1.28), P(x + (2.1 if i % 3 == 0 else 1.6), DECK, NEAR + 2.4 + i * 1.28)), (.75 if finish != 'white' else .40, .2, .1, .8), 1.2)
-    box(x - 1.2, x + 1.2, DECK, DECK + .9, NEAR + 5.4, NEAR + 7.0, (.80, .40, 0), (.45, .2, .1))
+    fill(circ(px - .5, DECK + .02, pz - .6, 5.1), (.08, 0, .2, .40))
+    dome(px, DECK, pz, 4.5, 1.3, metal, (metal[0] + .16, .14, .1), (.72, .45, .1), 6)
+    x, z = DIAL
+    fill(circ(x - .3, DECK + .02, z - .4, 2.35), (.08, 0, .2, .5))
+    dome(x, DECK, z, 1.95, 1.0, (.40, .05, .1), (.66, .22, .05), (.88, .4, 0), 7)
+    stroke(line(P(x + .25, DECK + 1.0, z + .5), P(x + .95, DECK + 1.0, z + 1.45)), (.16, 0, .1), 3)
+    for x, warm in zip(BUTTONS, (.9, 0)):
+        z = NEAR + 4.1
+        fill(P3(rounded(x - 1.15, x + 1.05, z - 1.05, z + .85, DECK + .02, .35)), (.08, 0, .2, .55))
+        dome_ = [rounded(x - .95, x + .95, z - .8, z + .8, DECK + y, .35) for y in (0, .15, .3, .45)]
+        for layer in dome_:
+            fill(P3(layer), (.36 if warm else .30, warm, .05))
+        fill(P3(rounded(x - .95, x + .95, z - .8, z + .8, DECK + .55, .35)), (.68 if warm else .54, warm, .05))
+    slider(finish)
+
+
+def slider(finish):
+    x, z0, z1 = SLIDER
+    pale = finish in ('white', 'walnut')
+    bed, lip = ((.26, .02, .1), (.70, .30, .1)) if pale else ((.36, .04, .1), (.66, .34, .1))
+    ink = (.86, .30, .05)
+    outer = lambda grow: rounded(x - 2.1 - grow, x + 2.1 + grow, z0 - grow, z1 + grow, DECK + .02, .5 + grow)
+    fill(P3(outer(.14)), (.06, 0, .15, .6))
+    fill(P3(outer(0)), bed)
+    with clip(P3(outer(0))):
+        fill(P3(rounded(x - 2.1, x - 1.5, z0, z1, DECK + .02, .1)), (.05, 0, .1, .28))
+        fill(P3(rounded(x - 2.1, x + 2.1, z1 - .5, z1, DECK + .02, .1)), (.05, 0, .1, .28))
+    near = sorted((q for q in outer(.05) if q[2] <= z0 + .5), key=lambda q: q[0])
+    stroke(poly([P(*q) for q in near], False), lip, 1.5)
+    fill(P3(rounded(x - .22, x + .22, z0 + .7, z1 - .7, DECK + .03, .2)), (.03, 0, .1))
+    middle = (z0 + z1) / 2
+    for i in range(-3, 4):
+        z = middle + i * (z1 - z0 - 2.2) / 6
+        if i:
+            stroke(line(P(x - 1.62, DECK, z), P(x - (.95 if i % 3 == 0 else 1.2), DECK, z)), ink + (.75,), 1.2)
+    fill(P3(rounded(x - 1.75, x - 1.0, middle - .22, middle + .22, DECK + .03, .12)), (.92, 1, 0))
+
+    k0, k1, high = middle - 2.4, middle - .5, DECK + 1.25
+    fill(P3(rounded(x - 1.95, x + 1.5, k0 - .55, k1 + .1, DECK + .04, .4)), (.03, 0, .1, .6))
+    a, b = x - 1.45, x + 1.45
+    fill(P3([(a, DECK, k0), (b, DECK, k0), (b, high, k0), (a, high, k0)]), lin(*P(a, 0, k0), *P(b, 0, k0), (0, (.34, .06, .05)), (1, (.52, .28, .05))))
+    fill(P3([(a, high, k0), (b, high, k0), (b, high, k1), (a, high, k1)]), lin(0, P(a, high, k1)[1], 0, P(a, high, k0)[1], (0, (.86, .32, 0)), (.42, (.58, .16, .05)), (.60, (.56, .14, .05)), (1, (.84, .36, 0))))
+    fill(P3([(a, DECK, k0), (a, high, k0), (a, high, k1), (a, DECK, k1)]), (.22, 0, .05))
+    stroke(line(P(a, high, k0), P(b, high, k0)), (.98, .40, 0), 1.6)
 
 
 # mug
 
-MUG = (1716.0, 880.0)
+MUG = (1752.0, 868.0)
 
 
 def mug():
     x, y = MUG
-    r, h = 45.0, 92.0
-    for i in range(18):
-        k = i / 18
-        fill(ell(x - 26 + 12 * k, y + h + 2, 78 - 34 * k, 24 - 10 * k), wood(.05) + (.055,))
-    stroke(ell(x + r + 4, y + 44, 19, 24), (.62, .40, .05), 10)
-    stroke(ell(x + r + 4, y + 44, 19, 24), (.86, .60, .05), 2)
+    r, h = 72.0, 146.0
+    for i in range(20):
+        k = i / 20
+        fill(ell(x - 40 + 18 * k, y + h + 4, 122 - 52 * k, 38 - 16 * k), wood(.05) + (.055,))
+    grip = ell(x + r + 6, y + 68, 31, 39)
+    stroke(grip, (.60, .38, .05), 17)
+    stroke(ell(x + r + 5, y + 66, 32, 40), (.88, .60, .05), 3)
 
     def body(c):
         c.move_to(x - r, y)
-        c.line_to(x - r + 5, y + h - 10)
-        c.curve_to(x - r + 8, y + h + 16, x + r - 8, y + h + 16, x + r - 5, y + h - 10)
+        c.line_to(x - r + 7, y + h - 16)
+        c.curve_to(x - r + 12, y + h + 26, x + r - 12, y + h + 26, x + r - 7, y + h - 16)
         c.line_to(x + r, y)
         c.close_path()
     fill(body, lin(x - r, 0, x + r, 0, (0, (.46, .06, .05)), (.5, (.64, .16, .05)), (1, (.90, .48, 0))))
-    fill(ell(x, y, r, 17), (.93, .35, 0))
-    fill(ell(x, y + 2, r - 5, 13.5), wood(.20, .08))
-    fill(ell(x - 6, y + 5, r - 17, 8), wood(.34, .14))
+    fill(ell(x, y, r, 27), (.93, .35, 0))
+    fill(ell(x, y + 3, r - 7, 21.5), wood(.20, .08))
+    fill(ell(x - 9, y + 8, r - 27, 12.5), wood(.34, .14))
 
 
 # books

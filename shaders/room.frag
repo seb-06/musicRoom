@@ -27,6 +27,7 @@ layout(std140, binding = 0) uniform buf {
     vec2 orb;
     vec4 armFrame;
     vec4 petFrame;
+    float pets;
     vec4 chest;
     vec4 ears;
     float flap;
@@ -40,6 +41,7 @@ layout(binding = 3) uniform sampler2D covers;
 layout(binding = 4) uniform sampler2D arm;
 layout(binding = 5) uniform sampler2D pet;
 layout(binding = 6) uniform sampler2D ear;
+layout(binding = 7) uniform sampler2D front;
 
 #include "geometry.glsl"
 #include "ramps.glsl"
@@ -324,7 +326,8 @@ void main() {
         col = lay(col, texture(arm, q));
 
     q = (p - petFrame.xy) / petFrame.zw;
-    if (petFrame.z > 0.0 && q == clamp(q, 0.0, 1.0)) {
+    bool low = q == clamp(q, 0.0, 1.0);
+    if (pets > 0.0 && low) {
         vec2 there = breathe(p, mix(chest.w, 1.0, smoothstep(1.0, 0.15, abs(p.x - chest.x) / chest.y)));
         col = lay(col, texture(pet, (there - petFrame.xy) / petFrame.zw));
         if (ears.w > 0.0) {
@@ -335,15 +338,18 @@ void main() {
         }
     }
 
+    if (low)
+        col = lay(col, texture(front, q));
+
     vec2 st = p - MUG;
-    if (steam > 0.0 && st.y < 4.0 && st.y > -170.0 && abs(st.x) < 60.0) {
-        float up = -st.y / 170.0;
+    if (steam > 0.0 && st.y < 6.0 && st.y > -230.0 && abs(st.x) < 90.0) {
+        float up = -st.y / 230.0;
         for (int i = 0; i < 2; i++) {
             float f = float(i);
-            float x = (f * 20.0 - 10.0) + sin(st.y * 0.050 + time * 1.1 + f * 2.4) * (3.0 + 15.0 * up) + sin(st.y * 0.021 + time * 0.6 + f) * 9.0 * up;
-            float w = mix(2.2, 5.5, up) * (0.6 + 0.6 * noise(vec2(st.y * 0.03 + time * 0.8, f * 7.0)));
-            float wisp = (1.0 - smoothstep(w * 0.5, w * 0.5 + 1.2, abs(st.x - x))) * smoothstep(0.0, 0.10, up) * (1.0 - smoothstep(0.35, 0.95, up));
-            col = mix(col, mix(ambient(0.95), glow(0.95), 0.35), wisp * 0.42 * steam);
+            float x = (f * 30.0 - 15.0) + sin(st.y * 0.036 + time * 1.1 + f * 2.4) * (4.0 + 21.0 * up) + sin(st.y * 0.015 + time * 0.6 + f) * 13.0 * up;
+            float w = mix(3.2, 8.0, up) * (0.6 + 0.6 * noise(vec2(st.y * 0.022 + time * 0.8, f * 7.0)));
+            float wisp = (1.0 - smoothstep(w * 0.5, w * 0.5 + 1.4, abs(st.x - x))) * smoothstep(0.0, 0.10, up) * (1.0 - smoothstep(0.35, 0.95, up));
+            col = mix(col, mix(ambient(0.95), glow(0.95), 0.35), wisp * 0.36 * steam);
         }
     }
 
