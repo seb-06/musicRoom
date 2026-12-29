@@ -1,0 +1,75 @@
+local function pick(key, ...) return { key = key, kind = 'pick', default = (...), options = { ... } } end
+local function flag(key, default) return { key = key, kind = 'flag', default = default } end
+local function number(key, default, low, high, hint) return { key = key, kind = 'number', default = default, low = low, high = high, hint = hint } end
+local function text(key, default, hint) return { key = key, kind = 'text', default = default, hint = hint } end
+local function list(key, hint) return { key = key, kind = 'list', default = {}, hint = hint } end
+
+local coats = {
+    cat = { 'tabby', 'black', 'cream', 'ginger' },
+    dachshund = { 'red', 'chocolate', 'black', 'cream', 'dapple' },
+    corgi = { 'red', 'tricolour', 'sable' },
+    rabbit = { 'grey', 'white', 'brown' },
+    hedgehog = { 'brown', 'grey' },
+}
+local pets = { 'cat', 'dachshund', 'corgi', 'rabbit', 'hedgehog' }
+local coat = text('coat', 'tabby')
+coat.above = {}
+for i, pet in ipairs(pets) do coat.above[i] = pet .. ': ' .. table.concat(coats[pet], ', ') end
+coat.coats = coats
+
+return {
+    { key = 'room',
+        pick('view', 'lake', 'city', 'coast', 'japan', 'hills', 'desert', 'album'),
+        pick('window', 'cabin', 'steel', 'panorama'),
+        pick('lamps', 'globes', 'string', 'none'),
+        pick('weather', 'local', 'clear', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'storm', 'snow'),
+        pick('time', 'local', 'day', 'dusk', 'night'),
+    },
+    { key = 'desk',
+        pick('pet', 'cat', 'dachshund', 'corgi', 'rabbit', 'hedgehog', 'none'),
+        coat,
+        pick('place', 'right', 'left'),
+        flag('alive', true),
+        flag('books', true),
+        flag('plant', true),
+        flag('mug', true),
+        flag('crate', true),
+    },
+    { key = 'covers',
+        pick('sleeves', 'history', 'plain', 'none'),
+        pick('crate', 'plain', 'history', 'folder'),
+        text('folder', '', 'pictures for the record box'),
+        pick('shuffle', 'song', 'never'),
+    },
+    { key = 'turntable',
+        pick('finish', 'walnut', 'oak', 'white', 'black'),
+        pick('vinyl', 'black', 'coloured', 'marbled', 'picture'),
+        pick('arm', 'curved', 'straight'),
+        { key = 'rpm', kind = 'pick', default = 33, options = { 33, 45, 78 } },
+        flag('click', true),
+    },
+    { key = 'text',
+        flag('lyrics', true),
+        flag('karaoke', true),
+        flag('title', true),
+        flag('progress', true),
+        number('size', 1, 0.7, 1.4),
+        text('font', 'Inter Display'),
+        pick('align', 'left', 'centre', 'right'),
+        number('offset', 0, -3000, 3000, 'ms'),
+    },
+    { key = 'colour',
+        flag('system', true),
+        pick('source', 'cover', 'system'),
+        number('strength', 1, 0, 1.6),
+        number('grain', 1, 0, 3),
+    },
+    { key = 'behaviour',
+        number('linger', 20, 0, 900, 'seconds'),
+        number('fps', 30, 10, 60),
+        flag('freeze', true),
+        flag('videos', false),
+        list('monitors', 'empty for all, else names such as "DP-3"'),
+        list('ignore', 'players, such as "spotify"'),
+    },
+}
