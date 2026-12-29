@@ -190,28 +190,33 @@ Item {
             id: drag
             property real other: 0
             property int which: 0
-            readonly property real at: (mouseX - 10) / track.room
-            readonly property int nearest: at < track.low ? 0 : at > track.high ? 1 : at - track.low < track.high - at ? 0 : 1
+            readonly property int nearest: closest(mouseX)
+            function closest(x) {
+                const at = (x - 10) / track.room;
+                return at < track.low ? 0 : at > track.high ? 1 : at - track.low < track.high - at ? 0 : 1;
+            }
+            function follow(x) {
+                const to = root.near((x - 10) / track.room);
+                if (to !== other)
+                    which = to < other ? 0 : 1;
+                root.span(to, other);
+            }
             anchors.fill: parent
             enabled: root.usable && !root.fixed
             hoverEnabled: true
             preventStealing: true
             cursorShape: Qt.PointingHandCursor
-            function follow() {
-                const to = root.near(at);
-                if (to !== other)
-                    which = to < other ? 0 : 1;
-                root.span(to, other);
-            }
-            onPressed: {
+            onPressed: mouse => {
                 Hub.keys = false;
-                which = nearest;
+                which = closest(mouse.x);
                 other = root.value[1 - which];
                 (which === 0 ? least : most).forceActiveFocus(Qt.MouseFocusReason);
-                follow();
+                follow(mouse.x);
             }
-            onPositionChanged: if (pressed)
-                follow()
+            onPositionChanged: mouse => {
+                if (pressed)
+                    follow(mouse.x);
+            }
         }
     }
 }

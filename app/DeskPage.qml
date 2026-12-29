@@ -120,7 +120,7 @@ Page {
                     {
                         path: "desk.crate",
                         label: "Record box",
-                        sheets: ["table", "crate"],
+                        sheets: ["table", "crate-back", "records", "crate"],
                         area: Qt.rect(0, 640, 638, 440),
                         gone: root.kind && root.aside ? "Record box, your pet is there" : ""
                     }

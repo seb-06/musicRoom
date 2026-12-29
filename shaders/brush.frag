@@ -15,7 +15,7 @@ const vec2 REACH[8] = vec2[8](vec2(1.0, 0.0), vec2(1.5, 1.2), vec2(1.4, 0.8), ve
 
 void main() {
     vec2 uv = qt_TexCoord0, both = REACH[int(style + 0.5)];
-    float reach = again > 0.5 ? both.y : both.x;
+    float reach = again > 0.5 ? both.y : both.x, keen = both.y > 0.0 ? 1500.0 : 8000.0;
     if (reach == 0.0) {
         fragColor = textureLod(source, uv, 0.0) * qt_Opacity;
         return;
@@ -58,7 +58,7 @@ void main() {
     for (int k = 0; k < 8; k++) {
         vec3 m = mean[k].rgb / mean[k].w;
         vec3 s = abs(square[k] / mean[k].w - m * m);
-        float w = 1.0 / (1.0 + pow(8000.0 * (s.r + s.g + s.b), 4.0));
+        float w = 1.0 / (1.0 + pow(keen * (s.r + s.g + s.b), 4.0));
         sum += vec4(m, 1.0) * w;
     }
     fragColor = vec4(sum.rgb / sum.w, 1.0) * qt_Opacity;

@@ -133,6 +133,12 @@ Singleton {
 
     readonly property var roomColors: ((values?.colour.source === "system" ? news.theme : news.colors) ?? []).map(c => Qt.color(c))
     readonly property var palette: Palette.build(roomColors, values?.colour.strength ?? 1)
+    readonly property var tones: {
+        const all = {};
+        for (const [letter, name] of [["a", "ambient"], ["g", "glow"], ["w", "wood"]])
+            palette[name].forEach((c, i) => all[letter + i] = c);
+        return all;
+    }
 
     // look ------------------------------------------------------------------
     property var scheme: ({})

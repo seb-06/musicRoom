@@ -105,7 +105,7 @@ vec3 comic(vec2 uv) {
     float kept = fine(s, b, 0.13, 0.25);
     vec3 o = even(lab(mix(b, s, kept)));
     o.x = min(0.97, toned(level(o.x), o.x) + 0.05);
-    o.yz *= 1.22;
+    o.yz *= 1.12;
     float dark = clamp((middle - 1.5 * spread) * 0.45, 0.02, 0.14);
     return mix(INK, unlab(o), drawnLines(uv, 0.85, 9.0, dark));
 }
