@@ -475,7 +475,7 @@ Item {
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
                         if (!remote.visible)
-                            remote.near = control.box.x + control.box.width / 2;
+                            remote.from = control.box;
                         remote.show();
                     }
                 }
@@ -484,10 +484,15 @@ Item {
 
         Remote {
             id: remote
-            property real near: 1140
-            readonly property real wanted: Math.max(740, Math.min(1542 - width, near - width / 2))
-            x: Math.max(root.sight.x + 16, Math.min(root.sight.x + root.sight.width - width - 16, wanted))
-            y: Math.min(914, root.sight.y + root.sight.height - height - 16)
+            property rect from: Qt.rect(780, 844, 82, 56)
+            readonly property bool beside: from.x > 1200
+            readonly property real wantX: beside ? 1386 - width : Math.min(1018 - width, from.x + (from.width - width) / 2)
+            readonly property real wantY: beside ? 586 : 836 - height
+            x: Math.max(root.sight.x + 16, Math.min(root.sight.x + root.sight.width - width - 16, wantX))
+            y: Math.max(root.sight.y + 16, Math.min(root.sight.y + root.sight.height - height - 16, wantY))
+            transformOrigin: beside ? Item.Right : Item.Bottom
+            room: scene
+            unit: root.unit
             playing: root.playing
             canNext: root.canNext
             canPrevious: root.canPrevious
@@ -498,10 +503,8 @@ Item {
             artist: root.artist
             cover: root.artUrl
             family: root.settings.text.font
-            back: scene.a0
-            ink: Qt.lighter(scene.a4, 1.12)
-            lit: scene.g3
-            deep: scene.a0
+            ink: scene.a0
+            pop: scene.g1
             onToggle: root.toggle()
             onNext: root.next()
             onPrevious: root.previous()

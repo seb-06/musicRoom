@@ -16,24 +16,25 @@ Item {
     property string artist: ""
     property string cover: ""
     property string family: "Inter Display"
-    property color back
+    property Item room
+    property real unit: 1
     property color ink
-    property color lit
-    property color deep
+    property color pop
 
     property bool open: false
     readonly property bool busy: over.hovered || seeker.pressed
+    readonly property real lip: 7
+    readonly property real bleed: 44
     signal toggle
     signal next
     signal previous
     signal seek(real at)
 
-    width: 492
-    height: 96
+    width: 300
+    height: 316 + lip
     opacity: open ? 1 : 0
     visible: opacity > 0
-    scale: open ? 1 : 0.92
-    transformOrigin: Item.Bottom
+    scale: open ? 1 : 0.9
     Behavior on opacity {
         NumberAnimation {
             duration: 220
@@ -42,7 +43,7 @@ Item {
     }
     Behavior on scale {
         NumberAnimation {
-            duration: 320
+            duration: 340
             easing.type: Easing.OutBack
         }
     }
@@ -68,31 +69,107 @@ Item {
         id: over
     }
 
+    // acrylic
     RectangularShadow {
-        anchors.fill: card
-        radius: card.radius
-        blur: 34
-        spread: 2
-        offset.y: 10
-        color: Qt.alpha(Qt.darker(root.back, 2), 0.6)
+        anchors.fill: parent
+        radius: face.radius
+        blur: 48
+        spread: 1
+        offset.y: 18
+        color: Qt.alpha(root.ink, 0.5)
+    }
+
+    ShaderEffectSource {
+        id: behind
+        width: root.width + 2 * root.bleed
+        height: root.height + 2 * root.bleed
+        visible: false
+        sourceItem: root.visible ? root.room : null
+        sourceRect: Qt.rect((root.x - root.bleed) * root.unit, (root.y - root.bleed) * root.unit, width * root.unit, height * root.unit)
+        textureSize: Qt.size(Math.round(width / 2), Math.round(height / 2))
+    }
+    Item {
+        id: outline
+        width: behind.width
+        height: behind.height
+        visible: false
+        layer.enabled: true
+        Rectangle {
+            x: root.bleed
+            y: root.bleed
+            width: root.width
+            height: root.height
+            radius: face.radius
+        }
+    }
+    MultiEffect {
+        x: -root.bleed
+        y: -root.bleed
+        width: behind.width
+        height: behind.height
+        source: behind
+        autoPaddingEnabled: false
+        blurEnabled: true
+        blur: 1
+        blurMax: 40
+        saturation: 0.55
+        maskEnabled: true
+        maskSource: outline
+        maskThresholdMin: 0.5
+        maskSpreadAtMin: 1
     }
 
     Rectangle {
-        id: card
         anchors.fill: parent
-        radius: 30
-        color: Qt.alpha(root.back, 0.96)
-        border.width: 1.5
-        border.color: Qt.alpha(root.lit, 0.35)
+        radius: face.radius
+        color: Qt.rgba(1, 1, 1, 0.26)
+    }
+    ClippingRectangle {
+        id: face
+        width: parent.width
+        height: parent.height - root.lip
+        radius: 38
+        color: "transparent"
+        Rectangle {
+            anchors.fill: parent
+            gradient: Gradient {
+                GradientStop {
+                    position: 0
+                    color: Qt.rgba(1, 1, 1, 0.62)
+                }
+                GradientStop {
+                    position: 1
+                    color: Qt.rgba(1, 1, 1, 0.42)
+                }
+            }
+        }
+        Shape {
+            anchors.fill: parent
+            preferredRendererType: Shape.CurveRenderer
+            ShapePath {
+                fillColor: Qt.rgba(1, 1, 1, 0.13)
+                strokeWidth: -1
+                PathPolyline {
+                    path: [Qt.point(0, 190), Qt.point(214, 0), Qt.point(300, 0), Qt.point(300, 6), Qt.point(0, 272)]
+                }
+            }
+        }
+    }
+    Rectangle {
+        anchors.fill: face
+        radius: face.radius
+        color: "transparent"
+        border.width: 1.6
+        border.color: Qt.rgba(1, 1, 1, 0.85)
     }
 
+    // song
     ClippingRectangle {
-        id: picture
-        x: 16
-        y: 16
-        width: 64
-        height: 64
-        radius: 16
+        y: 22
+        anchors.horizontalCenter: parent.horizontalCenter
+        width: 58
+        height: 58
+        radius: 15
         color: Qt.alpha(root.ink, 0.12)
         Image {
             anchors.fill: parent
@@ -105,119 +182,82 @@ Item {
     }
 
     component Words: Text {
-        width: parent.width
         color: root.ink
         font.family: root.family
         elide: Text.ElideRight
         textFormat: Text.PlainText
         renderType: Text.QtRendering
+        horizontalAlignment: Text.AlignHCenter
+    }
+    Words {
+        x: 24
+        y: 89
+        width: parent.width - 48
+        text: root.title || "Nothing playing"
+        font.pixelSize: 18
+        font.weight: Font.Bold
+    }
+    Words {
+        x: 24
+        y: 112
+        width: parent.width - 48
+        text: root.artist
+        font.pixelSize: 14
+        font.weight: Font.Medium
+        opacity: 0.72
     }
 
-    Item {
-        id: middle
-        x: 96
-        width: 208
-        height: parent.height
-
-        Words {
-            y: 14
-            text: root.title || "Nothing playing"
-            font.pixelSize: 17
-            font.weight: Font.Bold
-        }
-        Words {
-            y: 36
-            text: root.artist
-            font.pixelSize: 13
-            opacity: 0.75
-        }
-        Words {
-            y: 69
-            text: root.clock((seeker.pressed ? seeker.at : root.progress) * root.length)
-            font.pixelSize: 11
-            opacity: 0.65
-            visible: root.length > 0
-        }
-        Words {
-            y: 69
-            horizontalAlignment: Text.AlignRight
-            text: root.clock(root.length)
-            font.pixelSize: 11
-            opacity: 0.65
-            visible: root.length > 0
-        }
-
-        Rectangle {
-            y: 60
-            width: parent.width
-            height: 4
-            radius: 2
-            color: Qt.alpha(root.ink, 0.22)
-            Rectangle {
-                id: done
-                width: parent.width * Math.min(1, Math.max(0, seeker.pressed ? seeker.at : root.progress))
-                height: parent.height
-                radius: 2
-                color: root.lit
-            }
-            Rectangle {
-                x: done.width - width / 2
-                anchors.verticalCenter: parent.verticalCenter
-                width: 12
-                height: 12
-                radius: 6
-                color: root.lit
-                scale: seeker.containsMouse || seeker.pressed ? 1 : 0
-                Behavior on scale {
-                    NumberAnimation {
-                        duration: 140
-                    }
-                }
-            }
-        }
-        MouseArea {
-            id: seeker
-            readonly property real at: Math.min(1, Math.max(0, mouseX / width))
-            y: 50
-            width: parent.width
-            height: 22
-            enabled: root.canSeek && root.length > 0
-            hoverEnabled: true
-            cursorShape: Qt.PointingHandCursor
-            onReleased: root.seek(at)
-        }
-    }
-
-    component Round: Rectangle {
-        id: round
-        property bool strong: false
+    // keys
+    component Key: Item {
+        id: key
+        property bool main: false
         property bool usable: true
-        default property alias shape: face.data
+        property real glyph: 1
+        default property alias drawing: board.data
         signal pressed
-        anchors.verticalCenter: parent.verticalCenter
         height: width
-        radius: width / 2
-        color: strong ? (area.containsMouse ? Qt.lighter(root.lit, 1.08) : root.lit) : Qt.alpha(root.ink, area.containsMouse && usable ? 0.16 : 0)
-        opacity: usable ? 1 : 0.35
-        scale: area.pressed ? 0.90 : 1
+        anchors.verticalCenter: parent.verticalCenter
+        opacity: usable ? 1 : 0.4
+        scale: area.pressed ? 0.93 : area.containsMouse && usable ? 1.04 : 1
         Behavior on scale {
             NumberAnimation {
-                duration: 110
+                duration: 140
+                easing.type: Easing.OutQuad
             }
         }
+        RectangularShadow {
+            anchors.fill: parent
+            radius: width / 2
+            blur: key.main ? 26 : 14
+            offset.y: key.main ? 9 : 4
+            color: key.main ? Qt.alpha(root.pop, 0.55) : Qt.alpha(root.ink, 0.20)
+        }
+        Rectangle {
+            anchors.fill: parent
+            radius: width / 2
+            color: key.main ? Qt.darker(root.pop, 1.28) : Qt.rgba(1, 1, 1, 0.62)
+        }
+        Rectangle {
+            width: parent.width
+            height: parent.height - (key.main ? 5 : 3)
+            radius: height / 2
+            color: key.main ? root.pop : Qt.rgba(1, 1, 1, area.containsMouse ? 0.85 : 0.55)
+        }
         Item {
-            id: face
+            id: board
             anchors.centerIn: parent
+            anchors.verticalCenterOffset: key.main ? -2.5 : -1.5
             width: 24
             height: 24
+            scale: key.glyph
         }
         MouseArea {
             id: area
             anchors.fill: parent
-            enabled: round.usable
+            enabled: key.usable
             hoverEnabled: true
             cursorShape: Qt.PointingHandCursor
-            onClicked: round.pressed()
+            onClicked: key.pressed()
         }
     }
 
@@ -252,57 +292,130 @@ Item {
     }
 
     Row {
-        anchors.right: parent.right
-        anchors.rightMargin: 16
-        height: parent.height
-        spacing: 4
+        anchors.horizontalCenter: parent.horizontalCenter
+        y: 144
+        height: 108
+        spacing: 13
 
-        Round {
-            width: 42
+        Key {
+            width: 62
+            glyph: 1.12
             usable: root.canPrevious
             onPressed: root.previous()
             Skip {
                 back: true
             }
         }
-        Round {
-            width: 56
-            strong: true
+        Key {
+            width: 108
+            glyph: 1.95
+            main: true
             onPressed: root.toggle()
             Shape {
                 anchors.fill: parent
                 visible: !root.playing
                 preferredRendererType: Shape.CurveRenderer
                 ShapePath {
-                    fillColor: root.deep
-                    strokeColor: root.deep
-                    strokeWidth: 4
+                    fillColor: "white"
+                    strokeColor: "white"
+                    strokeWidth: 3.4
                     joinStyle: ShapePath.RoundJoin
                     PathPolyline {
-                        path: [Qt.point(8, 4.5), Qt.point(20, 12), Qt.point(8, 19.5), Qt.point(8, 4.5)]
+                        path: [Qt.point(8, 5), Qt.point(19.5, 12), Qt.point(8, 19), Qt.point(8, 5)]
                     }
                 }
             }
             Row {
                 anchors.centerIn: parent
-                spacing: 5
+                spacing: 4.6
                 visible: root.playing
                 Repeater {
                     model: 2
                     Rectangle {
-                        width: 5.5
-                        height: 19
-                        radius: 2
-                        color: root.deep
+                        width: 5.4
+                        height: 18
+                        radius: 1.8
+                        color: "white"
                     }
                 }
             }
         }
-        Round {
-            width: 42
+        Key {
+            width: 62
+            glyph: 1.12
             usable: root.canNext
             onPressed: root.next()
             Skip {}
+        }
+    }
+
+    // time
+    Item {
+        x: 26
+        y: 272
+        width: parent.width - 52
+        opacity: root.length > 0 ? 1 : 0
+
+        Rectangle {
+            width: parent.width
+            height: 6
+            radius: 3
+            color: Qt.alpha(root.ink, 0.18)
+            Rectangle {
+                id: done
+                width: Math.max(6, parent.width * Math.min(1, Math.max(0, seeker.pressed ? seeker.at : root.progress)))
+                height: parent.height
+                radius: 3
+                color: root.pop
+            }
+            Rectangle {
+                x: done.width - width / 2
+                anchors.verticalCenter: parent.verticalCenter
+                width: 15
+                height: 15
+                radius: 7.5
+                color: "white"
+                border.width: 4
+                border.color: root.pop
+                scale: seeker.containsMouse || seeker.pressed ? 1 : 0
+                Behavior on scale {
+                    NumberAnimation {
+                        duration: 140
+                    }
+                }
+            }
+        }
+        Words {
+            y: 12
+            text: root.clock((seeker.pressed ? seeker.at : root.progress) * root.length)
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            font.features: ({
+                    tnum: 1
+                })
+            opacity: 0.7
+        }
+        Words {
+            y: 12
+            anchors.right: parent.right
+            text: root.clock(root.length)
+            font.pixelSize: 12
+            font.weight: Font.Medium
+            font.features: ({
+                    tnum: 1
+                })
+            opacity: 0.7
+        }
+        MouseArea {
+            id: seeker
+            readonly property real at: Math.min(1, Math.max(0, mouseX / width))
+            y: -9
+            width: parent.width
+            height: 24
+            enabled: root.canSeek && root.length > 0
+            hoverEnabled: true
+            cursorShape: Qt.PointingHandCursor
+            onReleased: root.seek(at)
         }
     }
 }
