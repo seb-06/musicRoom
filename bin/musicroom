@@ -1,0 +1,11 @@
+#!/bin/sh
+# musicroom [room|desk|covers|turntable|text|colour|behaviour]
+here=$(dirname -- "$(readlink -f -- "$0")")
+app="$here/../shell.qml"
+if command -v dms >/dev/null; then
+    shell="dms qs"
+else
+    shell="qs"
+fi
+$shell ipc -p "$app" call app open "${1:-}" >/dev/null 2>&1 && exit
+MUSICROOM_SECTION="${1:-}" exec $shell -p "$app"

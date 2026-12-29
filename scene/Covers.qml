@@ -27,6 +27,7 @@ Item {
             property string url: root.urls[index] ?? ""
             property bool firstInFront: true
             property bool pending: false
+            property bool born: false
             readonly property Image front: firstInFront ? first : second
             readonly property Image back: firstInFront ? second : first
 
@@ -46,10 +47,13 @@ Item {
             }
 
             onUrlChanged: request()
-            Component.onCompleted: request()
+            Component.onCompleted: {
+                born = true;
+                request();
+            }
 
             function request() {
-                if (front.source.toString() === url && !pending)
+                if (!born || front.source.toString() === url && !pending)
                     return;
                 fade.complete();
                 pending = true;

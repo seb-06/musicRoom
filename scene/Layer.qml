@@ -8,6 +8,7 @@ Item {
     property string suffix: ""
     property bool firstInFront: true
     property string wanted: ""
+    property bool born: false
     readonly property Sheet front: firstInFront ? first : second
     readonly property Sheet back: firstInFront ? second : first
     readonly property bool ready: name === "" || front.sheet === name && front.status !== Image.Loading
@@ -36,9 +37,14 @@ Item {
     }
 
     onNameChanged: request()
-    Component.onCompleted: request()
+    Component.onCompleted: {
+        born = true;
+        request();
+    }
 
     function request() {
+        if (!born)
+            return;
         if (front.sheet === name) {
             wanted = "";
             return;
