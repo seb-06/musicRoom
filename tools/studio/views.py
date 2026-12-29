@@ -3,6 +3,7 @@ import math
 from .canvas import *
 
 VIEW_HEIGHT = 640
+BEACON = (1660.0, 322.0)
 
 
 def sky(bottom=600, top=.50, low=(.80, .10)):
@@ -321,7 +322,7 @@ def coast():
                 w, h = r.uniform(5, 18), r.uniform(20, 110)
                 fill(poly([(x, y + 3), (x + w, y + 6), (x + w * .9, y + h), (x + w * .1, y + h * .9)]), (r.choice((.22, .24, .42)), .03, 0, r.uniform(.3, .6)))
         stroke(poly(rock, False), (.52, .16, 0, .8), 2.4)
-        lx, ly = 1660, height_at(rock, 1660) + 3
+        lx, ly = BEACON[0], BEACON[1] + 167
         body = lambda k0, k1: poly([(lx - 20 + 7 * k0, ly - 150 * k0), (lx + 20 - 7 * k0, ly - 150 * k0), (lx + 20 - 7 * k1, ly - 150 * k1), (lx - 20 + 7 * k1, ly - 150 * k1)])
         for i in range(5):
             stripe = i % 2 == 1
@@ -574,24 +575,14 @@ def dune(x0, xp, x1, foot, peak, tone, warm=.18):
     left = [(x0, foot), (lerp(x0, xp, .34), foot - h * .22), (lerp(x0, xp, .70), foot - h * .72), (xp, peak)]
     right = [(lerp(xp, x1, .22), peak + h * .24), (lerp(xp, x1, .55), peak + h * .72), (x1, foot)]
     spine = [(xp, peak), (xp + (x1 - xp) * .10, peak + h * .22), (xp - (xp - x0) * .05, peak + h * .52), (xp + (x1 - xp) * .12, peak + h * .86), (xp - (xp - x0) * .02, foot + h * .30)]
-    fill(poly(left[:1] + [p for p in curve_points(left)] + curve_points(right) + [(x1, 700), (x0, 700)]), lin(0, peak, 0, foot + h * .4, (0, (tone + .08, warm + .06, 0)), (1, (tone, warm * .7, 0))))
-    fill(poly(curve_points([(xp, peak)] + right) + [(x1, foot + h * .30)] + curve_points(spine)[::-1]), lin(0, peak, 0, foot + h * .3, (0, (tone - .15, .03, 0)), (1, (tone - .07, .06, 0, .0))))
+    fill(poly(left[:1] + [p for p in spline(left)] + spline(right) + [(x1, 700), (x0, 700)]), lin(0, peak, 0, foot + h * .4, (0, (tone + .08, warm + .06, 0)), (1, (tone, warm * .7, 0))))
+    fill(poly(spline([(xp, peak)] + right) + [(x1, foot + h * .30)] + spline(spine)[::-1]), lin(0, peak, 0, foot + h * .3, (0, (tone - .15, .03, 0)), (1, (tone - .07, .06, 0, .0))))
     stroke(curve(left), (tone + .18, warm + .1, 0, .6), 1.6)
-
-
-def curve_points(pts, n=10):
-    out = []
-    for i in range(len(pts) - 1):
-        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
-        for j in range(n):
-            t = j / n
-            out.append(tuple(.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
-    return out + [pts[-1]]
 
 
 def shrub(x, y, s, tone, r):
     pts = [(x - s, y), (x - s * .8, y - s * r.uniform(.4, .7)), (x - s * .2, y - s * r.uniform(.7, 1)), (x + s * .4, y - s * r.uniform(.6, .9)), (x + s * .9, y - s * r.uniform(.3, .5)), (x + s, y)]
-    fill(poly(curve_points(pts, 5)), tone)
+    fill(poly(spline(pts, 5)), tone)
     fill(ell(x + s * .3, y + 1, s * 1.5, s * .16), (tone[0], 0, 0, .35))
 
 

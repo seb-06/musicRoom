@@ -103,6 +103,17 @@ def stroke(path, paint, width, mark=True):
         marks.stroke()
 
 
+def darken(path, amount):
+    base = sheet.contexts[0]
+    base.save()
+    base.set_operator(cairo.OPERATOR_ADD)
+    base.new_path()
+    path(base)
+    base.set_source_rgba(0, 0, amount, 1)
+    base.fill()
+    base.restore()
+
+
 @contextmanager
 def clip(path):
     for c in sheet.contexts:
@@ -163,6 +174,16 @@ def ell(x, y, rx, ry, rot=0):
         c.close_path()
         c.restore()
     return f
+
+
+def spline(pts, n=10):
+    out = []
+    for i in range(len(pts) - 1):
+        p0, p1, p2, p3 = pts[max(0, i - 1)], pts[i], pts[i + 1], pts[min(len(pts) - 1, i + 2)]
+        for j in range(n):
+            t = j / n
+            out.append(tuple(.5 * (2 * p1[c] + (p2[c] - p0[c]) * t + (2 * p0[c] - 5 * p1[c] + 4 * p2[c] - p3[c]) * t * t + (3 * p1[c] - p0[c] - 3 * p2[c] + p3[c]) * t ** 3) for c in (0, 1)))
+    return out + [pts[-1]]
 
 
 def taper(pts, widths):
@@ -266,6 +287,21 @@ def box(x0, x1, y0, y1, z0, z1, top, front, side=None):
         fill(P3([(x0, y0, z0), (x0, y0, z1), (x0, y1, z1), (x0, y1, z0)]), side)
     fill(P3([(x0, y0, z0), (x1, y0, z0), (x1, y1, z0), (x0, y1, z0)]), front)
     fill(P3([(x0, y1, z0), (x1, y1, z0), (x1, y1, z1), (x0, y1, z1)]), top)
+
+
+def soft(x, y, rx, ry, paint, strength):
+    for c, colour in zip(sheet.contexts, (paint, sheet.mark)):
+        c.save()
+        c.translate(x, y)
+        c.scale(rx, ry)
+        if c is sheet.contexts[0]:
+            c.set_source(rad(0, 0, 1, (0, paint + (strength,)), (.55, paint + (strength * .82,)), (.8, paint + (strength * .34,)), (1, paint + (0,))))
+        else:
+            c.set_source_rgb(*colour)
+        c.new_sub_path()
+        c.arc(0, 0, 1, 0, 2 * math.pi)
+        c.fill()
+        c.restore()
 
 
 def dome(x, y, z, r, height, side, top, edge=None, steps=10):
