@@ -53,7 +53,7 @@ function outside(room, local, date) {
 
     if (room.time !== "local") {
         result.night = { day: 0, dusk: 0.36, night: 1 }[room.time];
-        result.orb = room.time === "dusk" ? Qt.point(268, 262) : Qt.point(398, 150);
+        result.orb = room.time === "dusk" ? Qt.point(520, 252) : Qt.point(398, 150);
         return result;
     }
     const midnight = new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();

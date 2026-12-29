@@ -105,8 +105,8 @@ vec3 outside(vec2 p, vec3 d, float sky) {
         float veil = 1.0 - 0.75 * smoothstep(0.50, 0.62, n) * smoothstep(0.1, 0.5, cloud);
         float edge = 1.0 - smoothstep(56.5, 58.0, disc);
         float halo = exp(-max(disc - 50.0, 0.0) / 95.0);
-        float sun = day * clear;
-        float moonlit = (1.0 - day) * clear;
+        float sun = (1.0 - smoothstep(0.40, 0.50, night)) * clear;
+        float moonlit = smoothstep(0.50, 0.60, night) * clear;
         float full = 1.0 - abs(moon * 2.0 - 1.0);
         float lit = mix(smoothstep(-1.5, 1.5, (moon < 0.5 ? off.x : -off.x) - sqrt(max(0.0, 57.0 * 57.0 - off.y * off.y)) * (1.0 - 2.0 * full)), 1.0, smoothstep(0.93, 0.98, full));
 
