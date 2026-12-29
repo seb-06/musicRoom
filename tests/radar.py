@@ -1,5 +1,7 @@
 """usage: python3 tests/radar.py"""
+import contextlib
 import importlib.util
+import io
 from pathlib import Path
 
 spec = importlib.util.spec_from_file_location('radar', Path(__file__).resolve().parent.parent / 'core' / 'radar.py')
@@ -19,7 +21,7 @@ def same(got, wanted, what):
 
 
 def frames(*grids):
-    return [{'precipitation_5': grid} for grid in grids]
+    return list(grids)
 
 
 dry = [[0] * 7 for _ in range(7)]
@@ -36,6 +38,43 @@ same(radar.measure(frames(corner)), None, 'rain only at the edge')
 same(radar.measure(frames(drizzle, drizzle)), .1, 'drizzle')
 same(radar.measure(frames(shower)), 3.0, 'shower')
 same(radar.measure(frames(shower, dry)), 1.5, 'passing')
+
+for (latitude, longitude), (east, south), what in (
+    ((52.5163, 13.3777), (-1.68, -1.79), 'Berlin'),
+    ((50.9413, 6.9583), (-2.82, -4.98), 'Cologne'),
+    ((48.1374, 11.5755), (-2.07, -4.39), 'Munich'),
+    ((53.5503, 9.9920), (-.55, 5.72), 'Hamburg'),
+):
+    here, middle = radar.place(latitude, longitude), radar.place(round(latitude, 1), round(longitude, 1))
+    same(abs(here[0] - middle[0] - east) < .05 and abs(here[1] - middle[1] - south) < .05, True, what)
+
+asked = []
+
+
+def service(url, **query):
+    asked.append((url, query))
+    if url == radar.RADAR:
+        wet = [[900 if (x, y) == (8, 5) else 0 for x in range(21)] for y in range(21)]
+        return {'latlon_position': {'x': 10.2, 'y': 10.4}, 'radar': [{'precipitation_5': wet}] * 6}
+    return {}
+
+
+radar.get = service
+found = radar.radar(50.9413, 6.9583)
+same([len(found), len(found[0]), len(found[0][0])], [6, 7, 7], 'cuts out the place')
+same([(x, y) for y, row in enumerate(found[0]) for x, value in enumerate(row) if value], [(4, 3)], 'at the right spot')
+same([asked[0][1]['lat'], asked[0][1]['lon']], [50.9, 7.0], 'tells the radar only the region')
+radar.forecast(50.94131, 6.95832)
+same([asked[1][1]['latitude'], asked[1][1]['longitude']], [50.94, 6.96], 'and the forecast about a kilometre')
+
+
+def offline(url, **query):
+    raise OSError('offline')
+
+
+radar.get = offline
+with contextlib.redirect_stderr(io.StringIO()):
+    same(radar.radar(50.9, 7), [], 'no answer')
 
 for rate, was, temperature, clouds, wanted, what in (
     (None, 3, 8, 90, 3, 'no radar keeps the forecast'),

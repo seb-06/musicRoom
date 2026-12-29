@@ -1,11 +1,13 @@
 #!/usr/bin/env python3
 """A weather source for DMS: the Open-Meteo forecast, with the rain the German radar measures right now.
-stdin {"latitude": .., "longitude": ..}, stdout a forecast in the format of Open-Meteo."""
+stdin {"latitude": .., "longitude": ..}, stdout a forecast in the format of Open-Meteo.
+The forecast is asked for to about a kilometre, the radar only for the region, ten kilometres around."""
 import gzip
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
 from datetime import datetime, timedelta, timezone
+from math import cos, radians, sin, tan
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
 
@@ -26,14 +28,28 @@ def get(url, **query):
 
 
 def forecast(latitude, longitude):
-    return get(FORECAST, latitude=latitude, longitude=longitude, current=CURRENT, hourly=HOURLY, daily=DAILY, timezone='auto', forecast_days=7)
+    return get(FORECAST, latitude=round(latitude, 2), longitude=round(longitude, 2), current=CURRENT, hourly=HOURLY, daily=DAILY, timezone='auto', forecast_days=7)
+
+
+def place(latitude, longitude):
+    """on the grid of the radar, in kilometres from the north pole"""
+    turn, far = radians(longitude - 10), 11888 * tan(radians(90 - latitude) / 2)
+    return far * sin(turn), far * cos(turn)
+
+
+def crop(grid, x, y):
+    return [row[max(0, x - 3):x + 4] for row in grid[max(0, y - 3):y + 4]]
 
 
 def radar(latitude, longitude):
     now = datetime.now(timezone.utc)
     span = [(now + timedelta(minutes=m)).strftime('%Y-%m-%dT%H:%M:00Z') for m in (-10, 15)]
+    region = round(latitude, 1), round(longitude, 1)
     try:
-        return get(RADAR, lat=round(latitude, 2), lon=round(longitude, 2), distance=3000, format='plain', date=span[0], last_date=span[1])['radar']
+        reply = get(RADAR, lat=region[0], lon=region[1], distance=10000, format='plain', date=span[0], last_date=span[1])
+        spot, here, middle = reply['latlon_position'], place(latitude, longitude), place(*region)
+        x, y = (int(spot[axis] + here[i] - middle[i] + .5) for i, axis in enumerate('xy'))
+        return [crop(frame['precipitation_5'], x, y) for frame in reply['radar']]
     except Exception as error:
         print(f'no radar: {error}', file=sys.stderr)
         return []
@@ -42,7 +58,7 @@ def radar(latitude, longitude):
 def measure(frames):
     here, wet = [], []
     for frame in frames:
-        grid = [[value or 0 for value in row] for row in frame['precipitation_5']]
+        grid = [[value or 0 for value in row] for row in frame]
         if not grid or not grid[0]:
             continue
         y, x = len(grid) // 2, len(grid[0]) // 2
