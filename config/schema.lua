@@ -1,5 +1,5 @@
 local function pick(key, ...) return { key = key, kind = 'pick', default = (...), options = { ... } } end
-local function flag(key, default) return { key = key, kind = 'flag', default = default } end
+local function flag(key, default, hint) return { key = key, kind = 'flag', default = default, hint = hint } end
 local function number(key, default, low, high, hint) return { key = key, kind = 'number', default = default, low = low, high = high, hint = hint } end
 local function text(key, default, hint) return { key = key, kind = 'text', default = default, hint = hint } end
 local function list(key, hint) return { key = key, kind = 'list', default = {}, hint = hint } end
@@ -37,9 +37,11 @@ return {
     },
     { key = 'covers',
         pick('sleeves', 'history', 'plain', 'none'),
-        pick('crate', 'plain', 'history', 'folder'),
+        pick('crate', 'history', 'plain', 'folder'),
         text('folder', '', 'pictures for the record box'),
         pick('shuffle', 'song', 'never'),
+        flag('paper', false, 'experimental'),
+        number('wear', 0.5, 0, 1),
     },
     { key = 'turntable',
         pick('finish', 'walnut', 'oak', 'white', 'black'),
@@ -57,6 +59,7 @@ return {
         number('size', 1, 0.7, 1.4),
         text('font', 'Inter Display'),
         pick('align', 'left', 'centre', 'right'),
+        flag('match', true, 'compare the timing with other lyrics sources'),
         number('offset', 0, -3000, 3000, 'ms'),
     },
     { key = 'colour',
@@ -67,7 +70,7 @@ return {
     },
     { key = 'behaviour',
         flag('enabled', true),
-        number('linger', 20, 0, 900, 'seconds'),
+        number('linger', 600, 0, 86400, 'seconds, the maximum means until the player is closed'),
         number('fps', 30, 10, 60),
         flag('freeze', true),
         flag('videos', false),

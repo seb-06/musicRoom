@@ -22,28 +22,33 @@ Item {
 
     property bool still: false
     property bool resting: false
+    property int aim: -1
     property real cursor: -1
     property real from: -1
     property real gone: 1
     readonly property real eased: 1 - Math.pow(1 - gone, 3)
     readonly property bool gliding: gone < 1
 
-    onActiveIndexChanged: {
-        from = cursor;
-        gone = 0;
-    }
     onLinesChanged: jump()
 
     function jump() {
-        from = cursor = activeIndex;
+        from = cursor = aim = activeIndex;
         gone = 1;
     }
 
     function step(dt) {
+        const next = lines[activeIndex + 1];
+        const early = next ? Math.min(0.36, 0.4 * (next.t - (lines[activeIndex]?.t ?? 0))) : 0;
+        const to = next && clock >= next.t - early && clock < next.t + 0.25 ? activeIndex + 1 : activeIndex;
+        if (to !== aim) {
+            aim = to;
+            from = cursor;
+            gone = 0;
+        }
         if (!gliding)
             return;
         gone = Math.min(1, gone + dt / 0.62);
-        cursor = gliding ? from + (activeIndex - from) * eased : activeIndex;
+        cursor = gliding ? from + (aim - from) * eased : aim;
     }
 
     function fade(away) {
@@ -97,7 +102,7 @@ Item {
                     id: row
                     required property var modelData
                     required property int index
-                    readonly property bool active: index === root.activeIndex
+                    readonly property bool active: index === root.activeIndex || index === root.aim
                     readonly property real away: index - root.cursor
                     readonly property var words: {
                         const timed = (modelData.parts ?? []).filter(p => !p.background);
@@ -113,7 +118,7 @@ Item {
                     height: Math.max(line.implicitHeight, 24 * root.size)
                     opacity: {
                         const seen = root.fade(away);
-                        return seen === 0 ? 0 : seen * (fits(root.from) * (1 - root.eased) + fits(root.activeIndex) * root.eased);
+                        return seen === 0 ? 0 : seen * (fits(root.from) * (1 - root.eased) + fits(root.aim) * root.eased);
                     }
                     scale: 1 - 0.2 * Math.min(1, Math.abs(away))
                     transformOrigin: root.settings.align === "centre" ? Item.Center : root.settings.align === "right" ? Item.Right : Item.Left
@@ -141,14 +146,14 @@ Item {
                             model: row.active ? row.words : []
                             Ink {
                                 required property var modelData
-                                readonly property real sung: Math.min(1, Math.max(0, (root.clock - modelData.t + 0.05) / 0.26))
+                                readonly property real sung: Math.min(1, Math.max(0, (root.clock - modelData.t + 0.13) / 0.24))
                                 text: modelData.x
                                 font.pixelSize: 37 * root.size
                                 font.weight: Font.Bold
                                 lineHeight: 1.04
                                 textFormat: Text.PlainText
                                 color: root.mix(root.ink, root.lit, sung)
-                                opacity: 0.62 + 0.38 * sung
+                                opacity: 1 - 0.38 * (1 - sung) * Math.max(0, 1 - Math.abs(row.away))
                             }
                         }
                     }

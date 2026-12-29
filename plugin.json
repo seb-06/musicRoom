@@ -10,5 +10,10 @@
     "component": "./MusicRoom.qml",
     "settings": "./MusicRoomSettings.qml",
     "requires_dms": ">=2.0.0",
+    "weather": {
+        "name": "Rain radar (Germany)",
+        "command": "core/radar.py",
+        "url": "https://brightsky.dev"
+    },
     "permissions": ["settings_read", "settings_write"]
 }

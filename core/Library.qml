@@ -12,14 +12,16 @@ Item {
 
     readonly property int keep: 24
     property var recent: []
+    property var sorted: []
+    property bool settled: false
     property var pictures: []
     property var picks: []
     property real scanned: 0
     property bool scanning: false
 
-    readonly property var before: playing === "" ? recent : recent.slice(1)
+    readonly property var before: keeper ? sorted : playing === "" ? recent : recent.slice(1)
     readonly property var previous: before.slice(0, 2)
-    readonly property var crate: settings.crate === "folder" ? picks : settings.crate === "history" ? before.slice(2, 10) : []
+    readonly property var crate: settings.crate === "folder" ? picks : settings.crate === "history" ? before.slice(settings.sleeves === "history" ? 2 : 0).slice(0, 8) : []
     readonly property string folder: settings.crate === "folder" ? settings.folder : ""
     readonly property string shuffle: settings.shuffle
     readonly property string script: decodeURIComponent(Qt.resolvedUrl("covers.sh").toString().replace("file://", ""))
@@ -54,6 +56,7 @@ Item {
     onFolderChanged: scan()
     onShuffleChanged: deal()
     onSongChanged: {
+        store.restart();
         if (folder === "" || song === "" || shuffle === "never")
             return;
         if (Date.now() - scanned > 300000)
@@ -61,23 +64,25 @@ Item {
         else
             deal();
     }
-    onPlayingChanged: if (playing !== "")
-        store.restart()
+    onPlayingChanged: store.restart()
 
     Timer {
         id: store
-        interval: root.keeper ? 1200 : 2400
+        interval: root.keeper ? (root.settled ? 1200 : 50) : 2400
         onTriggered: {
-            if (!root.playing.startsWith("file://"))
+            if (root.keeper && root.song === "")
                 return;
+            root.settled = true;
             history.running = false;
-            history.command = root.keeper ? [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep)] : [root.script, "recent", String(root.keep)];
+            history.current = root.playing.startsWith("file://");
+            history.command = root.keeper && history.current ? [root.script, "remember", decodeURIComponent(root.playing.slice(7)), String(root.keep)] : [root.script, "recent", String(root.keep)];
             history.running = true;
         }
     }
 
     Process {
         id: history
+        property bool current: false
         command: [root.script, "recent", String(root.keep)]
         running: true
         stdout: StdioCollector {
@@ -85,6 +90,8 @@ Item {
                 const list = root.lines(text);
                 if (list.length > 0)
                     root.recent = list;
+                if (root.settled)
+                    root.sorted = history.current && list.length > 0 ? list.slice(1) : root.recent;
             }
         }
     }

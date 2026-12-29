@@ -24,6 +24,8 @@ layout(std140, binding = 0) uniform buf {
     float grain;
     float breath;
     float quiet;
+    float card;
+    float wear;
     vec2 orb;
     vec4 armFrame;
     vec4 petFrame;
@@ -173,11 +175,12 @@ vec4 cell(int i, vec2 uv, float lod) {
 vec4 art(vec2 uv, float lod) { return cell(0, uv, lod); }
 
 #include "record.glsl"
+#include "sleeve.glsl"
 
 vec3 paper(int i, vec2 uv, vec3 plain, float lod) {
     vec4 s = cell(i, uv, lod);
-    vec3 c = s.rgb / max(s.a, 0.004);
-    return mix(plain, printed(c, 0.30), s.a);
+    vec3 c = mix(plain, printed(s.rgb / max(s.a, 0.004), 0.30), s.a);
+    return card > 0.0 ? cardboard(c, uv, float(i)) : c;
 }
 
 vec2 on(mat3 plane, vec2 p) {
@@ -185,46 +188,46 @@ vec2 on(mat3 plane, vec2 p) {
     return q.xy / q.z;
 }
 
-float within(vec2 uv) {
-    vec2 px = fwidth(uv);
+float pixel;
+
+vec3 spot(mat3 plane, vec2 p) {
+    vec3 q = plane * vec3(p, 1.0);
+    vec2 uv = q.xy / q.z;
+    vec2 px = (abs(plane[0].xy - uv * plane[0].z) + abs(plane[1].xy - uv * plane[1].z)) / abs(q.z) * pixel;
     vec2 a = clamp(uv / px + 0.5, 0.0, 1.0) * clamp((1.0 - uv) / px + 0.5, 0.0, 1.0);
-    return a.x * a.y;
+    return vec3(uv, a.x * a.y);
 }
 
 vec3 cover(vec2 p, vec3 d) {
     vec3 plain = mix(ambient(d.r), glow(d.r), d.g);
-    vec3 c = plain;
+    vec4 sum = vec4(0.0);
     if (crate > 0.0 && p.x < 520.0 && p.y > 600.0) {
-        float hit = 0.0;
-        for (int i = 7; i >= 0; i--) {
-            vec2 uv = on(CRATE[i], p);
-            float w = within(uv);
-            if (w > 0.0) {
-                vec3 art = paper(4 + i, uv, plain, 0.0);
-                art = mix(art, glow(0.80), 0.10 * smoothstep(0.35, 0.0, uv.y));
-                c = hit > 0.0 ? mix(c, art, w) : art;
-                hit = max(hit, w);
+        for (int i = 0; i < 8 && sum.a < 0.99; i++) {
+            vec3 at = spot(CRATE[i], p);
+            if (at.z > 0.0) {
+                vec3 art = paper(4 + i, at.xy, plain, 0.0);
+                art = mix(art, glow(0.80), 0.10 * smoothstep(0.35, 0.0, at.y));
+                sum += vec4(art, 1.0) * at.z * (1.0 - sum.a);
             }
         }
-        if (hit > 0.5)
-            return c * (1.0 - 0.86 * d.b);
+        if (sum.a > 0.5)
+            return sum.rgb / sum.a * (1.0 - 0.86 * d.b);
+        sum = vec4(0.0);
     }
-    for (int i = 2; i >= 0; i--) {
-        if (float(i) >= sleeves)
-            continue;
-        vec2 uv = on(SLEEVES[i], p);
-        float w = within(uv);
-        if (w > 0.0) {
+    for (int i = 0; i < 3 && float(i) < sleeves && sum.a < 0.99; i++) {
+        vec3 at = spot(SLEEVES[i], p);
+        if (at.z > 0.0) {
+            vec2 uv = at.xy;
             vec3 art = paper(i, uv, i == 0 ? blank(uv) : plain, 0.0);
             float edge = min(min(uv.x, 1.0 - uv.x), min(uv.y, 1.0 - uv.y));
             art *= mix(0.72, 0.98, smoothstep(1.05, 0.0, uv.y));
             art = mix(art, glow(0.80), (i == 0 ? 0.20 : 0.10) * smoothstep(0.62, 0.0, distance(uv, vec2(0.62, -0.05))));
             art = mix(art, ambient(0.85), 0.30 * (1.0 - smoothstep(0.002, 0.007, edge)));
             art += (1.0 - smoothstep(0.0, 0.010, abs(uv.x - 0.022))) * 0.035;
-            c = mix(c, art, w);
+            sum += vec4(art, 1.0) * at.z * (1.0 - sum.a);
         }
     }
-    return c * (1.0 - 0.80 * d.b);
+    return (sum.a > 0.02 ? sum.rgb / sum.a : plain) * (1.0 - 0.80 * d.b);
 }
 
 vec3 lay(vec3 under, vec4 s) {
@@ -238,15 +241,29 @@ vec2 breathe(vec2 p, float much) {
 void main() {
     vec2 uv = qt_TexCoord0;
     vec2 p = uv * vec2(1920.0, 1080.0);
-    vec3 m = texture(mask, uv).rgb;
+    pixel = 1920.0 / float(textureSize(mask, 0).x);
+    vec3 m = textureLod(mask, uv, 0.0).rgb;
+    float sheet = min(m.b, 1.0 - m.r);
 
     vec2 at = uv;
-    if (m.r > 0.99 && m.b > 0.99) {
+    if (sheet > 0.0 && sheet < 1.0) {
+        float low = sheet;
+        for (int i = 0; i < 4; i++) {
+            vec2 there = uv + (i < 2 ? vec2(0.0, float(i) * 2.0 - 1.0) : vec2(float(i) * 2.0 - 5.0, 0.0)) / vec2(textureSize(mask, 0));
+            vec3 n = textureLod(mask, there, 0.0).rgb;
+            float s = min(n.b, 1.0 - n.r);
+            if (s < low) {
+                low = s;
+                at = there;
+                m = n;
+            }
+        }
+    } else if (m.r > 0.99 && m.b > 0.99) {
         vec2 wob = uv + vec2(sin(p.y * 0.55 + time * 1.3) * 0.0016 * noise(vec2(p.x * 0.01, p.y * 0.1 + time * 0.3)), 0.0);
-        vec3 there = texture(mask, wob).rgb;
+        vec3 there = textureLod(mask, wob, 0.0).rgb;
         at = there.r > 0.99 && there.b > 0.99 ? wob : uv;
     }
-    vec3 d = texture(room, at).rgb;
+    vec3 d = textureLod(room, at, 0.0).rgb;
     float globe = m.g * (1.0 - m.r);
     float vignette = 1.0 - 0.20 * clamp(length((uv - 0.5) * vec2(1.25, 1.1)) * 1.55 - 0.45, 0.0, 1.0);
     d.r = d.r * vignette + globe * lamp * 0.07;
@@ -254,9 +271,11 @@ void main() {
     vec3 col = shade(d);
     if (m.r > 0.0)
         col = mix(col, weather(p, outside(p, d, m.g)), m.r);
-    float sheet = m.b * (1.0 - m.r);
-    if (sheet > 0.0)
+    if (sheet > 0.0) {
+        d = textureLod(room, uv, 0.0).rgb;
+        d.r *= vignette;
         col = mix(col, cover(p, d), sheet);
+    }
 
     vec2 r = on(RECORD, p);
     float dist = length(r), px = fwidth(dist);

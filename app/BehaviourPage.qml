@@ -30,9 +30,14 @@ Page {
         title: "Coming and going"
         Slide {
             path: "behaviour.linger"
-            label: "After the music stops, stay for"
-            steps: [0, 5, 10, 20, 30, 60, 120, 300, 600, 900]
-            show: v => v === 0 ? "no time" : v < 60 ? v + " s" : v % 60 === 0 ? v / 60 + " min" : (v / 60).toFixed(1) + " min"
+            label: "After you pause, the room stays"
+            steps: [0, 10, 30, 60, 120, 300, 600, 1200, 1800, 3600, 7200, 14400, 86400]
+            show: v => {
+                if (v >= 86400)
+                    return "until you close the player";
+                const round = (n, unit) => "for " + Number(n.toFixed(1)) + " " + unit;
+                return v === 0 ? "not at all" : v < 60 ? round(v, "s") : v < 3600 ? round(v / 60, "min") : round(v / 3600, "h");
+            }
         }
         Toggle {
             path: "behaviour.videos"

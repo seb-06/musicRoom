@@ -267,7 +267,7 @@ Item {
     Covers {
         id: covers
         visible: false
-        cell: Math.min(640, Math.ceil(424 * root.unit * root.density))
+        cell: Math.min(640, Math.ceil(480 * root.unit * root.density))
         urls: {
             const behind = root.settings.covers.sleeves === "history" ? root.history : [];
             const crated = root.crate ? root.crateArt : [];
@@ -326,6 +326,8 @@ Item {
         property real grain: root.settings.colour.grain
         property real breath: sleeper.breath * (root.pet?.swell ?? 0)
         property real quiet: 0
+        property real card: root.settings.covers.paper ? 1 : 0
+        property real wear: root.settings.covers.wear ?? 0
         property point orb: root.seenWeather.orb ?? Qt.point(398, 150)
         property vector4d armFrame: Qt.vector4d(tonearm.frame[0], tonearm.frame[1], tonearm.frame[2], tonearm.frame[3])
         property vector4d petFrame: Qt.vector4d(root.stage[0], root.stage[1], root.stage[2], root.stage[3])
@@ -487,8 +489,9 @@ Item {
                     hoverEnabled: true
                     cursorShape: Qt.PointingHandCursor
                     onClicked: {
-                        if (!remote.visible)
-                            remote.from = control.box;
+                        if (remote.open)
+                            return remote.hide();
+                        remote.from = control.box;
                         remote.show();
                     }
                 }

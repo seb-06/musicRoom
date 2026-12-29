@@ -167,10 +167,10 @@ DIAL = (LEFT + 5.2, NEAR + 5.0)
 BUTTONS = (LEFT + 9.4, LEFT + 12.0)
 SLIDER = (RIGHT - 5.0, NEAR + 2.4, NEAR + 11.2)
 FINISH = {
-    'walnut': dict(front=(wood(.24, .05), wood(.32, .16), wood(.44, .42)), frame=(wood(.33, .08), wood(.42, .18), wood(.56, .44)), top=((.34, .02, .28), (.42, .06, .25), (.58, .30, .25)), rim=wood(.80, .55), grain=True),
-    'oak': dict(front=(wood(.40, .04), wood(.50, .14), wood(.64, .36)), frame=(wood(.50, .04), wood(.59, .12), wood(.74, .34)), top=((.15, 0, .15), (.20, .04, .12), (.30, .22, .12)), rim=wood(.94, .40), grain=True),
-    'white': dict(front=((.62, .04, .1), (.72, .10, .1), (.86, .32, .1)), top=((.80, .03, .08), (.87, .08, .06), (.95, .26, .04)), rim=(1, .3, 0)),
-    'black': dict(front=((.07, 0, .1), (.10, .03, .1), (.17, .22, .1)), top=((.12, 0, .1), (.17, .04, .1), (.27, .26, .1)), rim=(.62, .38, .1)),
+    'walnut': dict(front=(wood(.24, .05), wood(.32, .16), wood(.44, .42)), frame=(wood(.33, .08), wood(.42, .18), wood(.56, .44)), top=((.34, .02, .28), (.42, .06, .25), (.58, .30, .25)), rim=wood(.70, .22), grain=True),
+    'oak': dict(front=(wood(.40, .04), wood(.50, .14), wood(.64, .36)), frame=(wood(.50, .04), wood(.59, .12), wood(.74, .34)), top=((.15, 0, .15), (.20, .04, .12), (.30, .22, .12)), rim=wood(.88, .20), grain=True),
+    'white': dict(front=((.62, .04, .1), (.72, .10, .1), (.86, .32, .1)), top=((.80, .03, .08), (.87, .08, .06), (.95, .26, .04)), rim=(1, .16, 0)),
+    'black': dict(front=((.07, 0, .1), (.10, .03, .1), (.17, .22, .1)), top=((.12, 0, .1), (.17, .04, .1), (.27, .26, .1)), rim=(.50, .22, .1)),
 }
 
 
@@ -227,12 +227,7 @@ def turntable(finish):
     else:
         fill(P3(deck), slope(top))
         stroke(P3(rounded(LEFT + 1.2, RIGHT - 1.2, NEAR + 1.2, FAR - 1.2, DECK, 1.0)), (min(1, top[1][0] + .20), .16, .2, .35), 1.2)
-    edge = [P(*q) for q in deck]
-    stroke(poly(edge), style['rim'] + (.60,), 1.6)
-    right = [P(*q) for q in deck if q[0] >= RIGHT - 1.6 and q[2] < FAR - 1.6]
-    stroke(poly(sorted(right, key=lambda q: q[1]), False), style['rim'] + (.55,), 1.8)
-    front = sorted((q for q in deck if q[2] <= NEAR + 1.6), key=lambda q: q[0])
-    stroke(poly([P(*q) for q in front], False), style['rim'], 2.4)
+    stroke(poly([P(*q) for q in deck]), style['rim'] + (.72,), 2)
 
     rx, ry, rz = SPINDLE
     for i in range(5):

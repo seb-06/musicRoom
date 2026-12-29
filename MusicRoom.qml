@@ -7,6 +7,7 @@ import qs.Common
 import qs.Services
 import qs.Modules.Plugins
 import "core" as Core
+import "core/timing.js" as Timing
 import "core/weather.js" as Weather
 import "scene" as Scene
 
@@ -24,7 +25,8 @@ PluginComponent {
     readonly property var player: MprisController.activePlayer
     readonly property bool musical: isMusic(player)
     readonly property bool playing: musical && player.isPlaying
-    readonly property bool showing: (conf?.behaviour.enabled ?? false) && !suspended && (playing || (musical && lingerTimer.running))
+    readonly property bool endless: (conf?.behaviour.linger ?? 0) >= 86400
+    readonly property bool showing: (conf?.behaviour.enabled ?? false) && !suspended && musical && (playing || endless || lingerTimer.running)
     readonly property real length: MprisController.activePlayerStableLength || player?.length || 0
     property real progress: 0
 
@@ -46,7 +48,7 @@ PluginComponent {
     onPlayingChanged: playing ? lingerTimer.stop() : lingerTimer.restart()
     Timer {
         id: lingerTimer
-        interval: Math.max(50, (root.conf?.behaviour.linger ?? 20) * 1000)
+        interval: Math.max(50, (root.conf?.behaviour.linger ?? 600) * 1000)
     }
 
     property bool positionHeld: false
@@ -88,7 +90,9 @@ PluginComponent {
     }
     readonly property var words: LyricsService.controller
     readonly property var lines: lyrics && words.synced && words.state === "ready" ? words.lines : []
-    readonly property real shift: (conf?.text.offset ?? 0) / 1000
+    readonly property bool match: conf?.text.match ?? false
+    property real late: 0
+    readonly property real shift: (conf?.text.offset ?? 0) / 1000 + late
     property real lyricClock: 0
     property int lyricLine: -1
     readonly property bool watched: rooms.instances.some(w => w.awake)
@@ -105,6 +109,50 @@ PluginComponent {
                 i++;
             root.lyricLine = i;
         }
+    }
+
+    property int question: 0
+    onLinesChanged: compareSoon()
+    onMatchChanged: compareSoon()
+    function compareSoon() {
+        question++;
+        late = match && lines.length > 0 ? Timing.usual(words.source) : 0;
+        compare.interval = 1500;
+        match && lines.length > 0 ? compare.restart() : compare.stop();
+    }
+    Timer {
+        id: compare
+        onTriggered: {
+            root.compareSources();
+            if (interval !== 1500)
+                return;
+            interval = 7000;
+            restart();
+        }
+    }
+    function compareSources() {
+        const turn = ++question, source = words.source, ours = lines, others = [];
+        const ask = (method, more, then) => DMSService.sendRequest(method, Object.assign({}, words.requestedQuery, {
+                allowNetwork: false
+            }, more), reply => {
+                if (turn === root.question)
+                    then(reply.error ? {} : reply.result ?? {});
+            });
+        ask("lyrics.choices", {}, known => {
+            const rest = known.chosen ? [] : (known.choices ?? []).filter(c => c.source !== source && !c.problem);
+            let open = rest.length;
+            for (const choice of rest)
+                ask("lyrics.get", {
+                    providers: [choice.source]
+                }, found => {
+                    others.push({
+                        source: choice.source,
+                        lines: found.synced ?? []
+                    });
+                    if (--open === 0)
+                        root.late = Timing.late(source, ours, others);
+                });
+        });
     }
 
     // weather ---------------------------------------------------------------
@@ -210,6 +258,8 @@ PluginComponent {
             player: player?.identity ?? "",
             local: local,
             length: length,
+            words: lines.length > 0 ? words.attributionName || words.source : "",
+            late: late,
             playing: playing,
             showing: showing
         })
@@ -244,6 +294,8 @@ PluginComponent {
                 player: root.player?.identity ?? "",
                 lyrics: root.words.state,
                 lines: root.lines.length,
+                source: root.words.source,
+                late: Number(root.late.toFixed(2)),
                 covers: library.recent.length,
                 pictures: library.pictures.length,
                 themedArt: root.themedArt,

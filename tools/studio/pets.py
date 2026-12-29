@@ -435,15 +435,15 @@ def hedgehog(p, coat):
 
 BOOKS, TABLE, CORNER = P(54.5, 4.7, 16), (1700.0, 772.0), (0.0, 0.0)
 SPECIES = {
-    'cat': dict(coats=CATS, body=cat, ear=cat_ear, far=True, root=(-80, -46), reach=34, twitch=13, flick=(5.2, 6.5), chest=(10, 120), calm=.10, breath=3.0, swell=.040,
+    'cat': dict(coats=CATS, body=cat, ear=cat_ear, far=True, root=(-80, -46), reach=34, twitch=13, flick=(5.2, 6.5), chest=(10, 120), calm=.10, breath=5.6, swell=.040,
                 right=(1.66, (1788, 776)), left=(1.92, (404, 900))),
-    'dachshund': dict(coats=SAUSAGES, body=dachshund, ear=dachshund_ear, root=(-93, -57), reach=88, twitch=-15, flick=(2.3, 4.2), chest=(14, 112), calm=.16, breath=4.2, swell=.055,
+    'dachshund': dict(coats=SAUSAGES, body=dachshund, ear=dachshund_ear, root=(-93, -57), reach=88, twitch=-15, flick=(2.3, 4.2), chest=(14, 112), calm=.16, breath=7.6, swell=.055,
                       right=(2.04, (1938, 786)), left=(2.36, (222, 920))),
-    'corgi': dict(coats=CORGIS, body=corgi, ear=corgi_ear, far=True, root=(-86, -58), reach=58, twitch=10, flick=(4.4, 6.2), chest=(20, 110), calm=.14, breath=3.6, swell=.045,
+    'corgi': dict(coats=CORGIS, body=corgi, ear=corgi_ear, far=True, root=(-86, -58), reach=58, twitch=10, flick=(4.4, 6.2), chest=(20, 110), calm=.14, breath=6.6, swell=.045,
                   right=(2.24, (1922, 784)), left=(2.60, (242, 918))),
-    'rabbit': dict(coats=RABBITS, body=rabbit, ear=rabbit_ear, root=(-84, -50), reach=110, twitch=-8, flick=(3.0, 5.0), chest=(20, 96), calm=.20, breath=1.7, swell=.035,
+    'rabbit': dict(coats=RABBITS, body=rabbit, ear=rabbit_ear, root=(-84, -50), reach=110, twitch=-8, flick=(3.0, 5.0), chest=(20, 96), calm=.20, breath=3.8, swell=.035,
                    right=(1.24, (1716, 718)), left=(1.56, (430, 900))),
-    'hedgehog': dict(coats=HEDGEHOGS, body=hedgehog, chest=(10, 90), calm=.10, breath=2.2, swell=.040,
+    'hedgehog': dict(coats=HEDGEHOGS, body=hedgehog, chest=(10, 90), calm=.10, breath=4.6, swell=.040,
                      right=(1.34, (1712, 716)), left=(1.60, (430, 902))),
 }
 SMALL = ('rabbit', 'hedgehog')

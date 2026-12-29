@@ -55,6 +55,22 @@ Page {
     Group {
         title: "Timing"
         span: 2
+        Toggle {
+            path: "text.match"
+            label: "Compare the lyrics sources"
+            note: "When most of them agree on a different time, the words move there"
+            usable: root.words
+        }
+        Label {
+            width: parent.width
+            visible: root.words && text !== ""
+            text: {
+                const from = Hub.news.words ?? "", late = Hub.news.late ?? 0;
+                return from === "" ? "" : "This song: " + from + (Math.abs(late) < 0.05 ? "" : ", moved " + Math.abs(late).toFixed(2).replace(/0$/, "") + " s " + (late > 0 ? "earlier" : "later"));
+            }
+            font.pixelSize: 13
+            color: Hub.dim
+        }
         Slide {
             path: "text.offset"
             label: "Lyrics come"

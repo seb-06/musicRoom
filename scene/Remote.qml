@@ -53,6 +53,11 @@ Item {
         rest.restart();
     }
 
+    function hide() {
+        open = false;
+        rest.stop();
+    }
+
     onBusyChanged: busy ? rest.stop() : open && rest.restart()
     Timer {
         id: rest

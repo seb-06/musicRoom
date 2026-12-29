@@ -15,7 +15,7 @@ Page {
         title: "Sleeves behind the current one"
         Chips {
             path: "covers.sleeves"
-            options: [["history", "The last two albums"], ["plain", "Plain sleeves"], ["none", "Only the current one"]].map(o => ({
+            options: [["history", "The last two covers"], ["plain", "Plain sleeves"], ["none", "Only the current one"]].map(o => ({
                         value: o[0],
                         label: o[1]
                     }))
@@ -61,11 +61,11 @@ Page {
     }
     Group {
         title: "Record box"
-        note: root.boxed ? "" : "The box is not on the table right now"
+        note: !root.boxed ? "The box is not on the table right now" : Hub.value("covers.crate") === "history" ? "Goes on where the sleeves end, up to eight covers. They are still there after a restart." : ""
         Chips {
             path: "covers.crate"
             usable: root.boxed
-            options: [["plain", "Plain records"], ["history", "Albums you played"], ["folder", "Pictures from a folder"]].map(o => ({
+            options: [["history", "What you played before"], ["plain", "Plain records"], ["folder", "Pictures from a folder"]].map(o => ({
                         value: o[0],
                         label: o[1]
                     }))
@@ -78,6 +78,22 @@ Page {
                 if (Hub.value("desk.pet") !== "none")
                     Hub.put("desk.place", "right");
             }
+        }
+    }
+    Group {
+        title: "Experimental"
+        span: 2
+        Toggle {
+            path: "covers.paper"
+            label: "Paper sleeves"
+            note: "Prints the covers on cardboard, so they look like part of the room"
+        }
+        Slide {
+            path: "covers.wear"
+            label: "Wear"
+            step: 0.05
+            usable: Hub.value("covers.paper") ?? false
+            show: v => v === 0 ? "brand new" : v < 0.35 ? "well kept" : v < 0.7 ? "often played" : "from the flea market"
         }
     }
     Group {
