@@ -8,6 +8,9 @@
 
 namespace MprisPlaybackState { Q_NAMESPACE enum Enum { Stopped, Playing, Paused }; Q_ENUM_NS(Enum) }
 
+// any website can name a song
+inline QString brief(const QString &text) { return text.left(400); }
+
 class MprisPlayer : public QObject {
     Q_OBJECT
     Q_PROPERTY(QString dbusName MEMBER m_name CONSTANT)
@@ -30,11 +33,11 @@ class MprisPlayer : public QObject {
     Q_PROPERTY(bool canSeek READ canSeek NOTIFY changed)
 public:
     MprisPlayer(const QString &name, QObject *parent);
-    QString identity() const { return m_app.value("Identity").toString(); }
-    QString title() const { return m_meta.value("xesam:title").toString(); }
-    QString artist() const { return m_meta.value("xesam:artist").toStringList().join(", "); }
-    QString album() const { return m_meta.value("xesam:album").toString(); }
-    QString albumArtist() const { return m_meta.value("xesam:albumArtist").toStringList().join(", "); }
+    QString identity() const { return brief(m_app.value("Identity").toString()); }
+    QString title() const { return brief(m_meta.value("xesam:title").toString()); }
+    QString artist() const { return brief(m_meta.value("xesam:artist").toStringList().join(", ")); }
+    QString album() const { return brief(m_meta.value("xesam:album").toString()); }
+    QString albumArtist() const { return brief(m_meta.value("xesam:albumArtist").toStringList().join(", ")); }
     QString artUrl() const { return m_meta.value("mpris:artUrl").toString(); }
     bool lengthSupported() const { return m_meta.value("mpris:length").toLongLong() > 0; }
     qreal length() const { return lengthSupported() ? m_meta.value("mpris:length").toLongLong() / 1e6 : -1; }

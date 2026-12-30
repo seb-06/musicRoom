@@ -21,6 +21,14 @@ if(NOT APPLE)
     pkg_check_modules(WAYLAND REQUIRED IMPORTED_TARGET wayland-client)
 endif()
 
+set(CMAKE_POSITION_INDEPENDENT_CODE ON)
+include(CheckPIESupported)
+check_pie_supported()
+add_compile_options(-fstack-protector-strong $<$<CONFIG:Release>:-D_FORTIFY_SOURCE=2>)
+if(NOT APPLE)
+    add_link_options(-Wl,-z,relro,-z,now)
+endif()
+
 include(FetchContent)
 FetchContent_Declare(lua
     URL https://www.lua.org/ftp/lua-5.4.8.tar.gz
@@ -34,7 +42,7 @@ list(REMOVE_ITEM LUA ${lua_SOURCE_DIR}/src/lua.c ${lua_SOURCE_DIR}/src/luac.c)
 add_library(lua STATIC ${LUA})
 target_include_directories(lua PUBLIC ${lua_SOURCE_DIR}/src)
 target_compile_definitions(lua PRIVATE LUA_USE_POSIX)
-target_link_libraries(lua PRIVATE m)
+target_link_libraries(lua PRIVATE m ${CMAKE_DL_LIBS})
 
 qt_add_executable(musicroom main.cpp shell.cpp io.cpp windows.cpp mpris.cpp tools.cpp)
 target_link_libraries(musicroom PRIVATE Qt6::Core Qt6::Gui Qt6::Network Qt6::Qml Qt6::Quick lua)

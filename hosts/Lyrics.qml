@@ -17,9 +17,9 @@ Item {
     readonly property string embedded: String(player?.metadata?.["xesam:asText"] ?? "")
 
     readonly property var song: ({
-            title: player?.trackTitle ?? "",
-            artist: player?.trackArtist ?? "",
-            album: player?.trackAlbum ?? "",
+            title: (player?.trackTitle ?? "").slice(0, Words.LONG),
+            artist: (player?.trackArtist ?? "").slice(0, Words.LONG),
+            album: (player?.trackAlbum ?? "").slice(0, Words.LONG),
             length: Math.round(length)
         })
     readonly property string key: JSON.stringify([song.title, song.artist, song.album])
@@ -117,7 +117,7 @@ Item {
         request.onreadystatechange = () => {
             if (request.readyState !== XMLHttpRequest.DONE)
                 return;
-            if (request.status !== 200 && request.status !== 404) {
+            if ((request.status !== 200 && request.status !== 404) || request.responseText.length > 5 * Words.MOST) {
                 fail();
                 return;
             }

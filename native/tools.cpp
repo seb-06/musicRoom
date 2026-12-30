@@ -91,13 +91,24 @@ static void touch(const QString &path) {
         file.setFileTime(QDateTime::currentDateTime(), QFileDevice::FileModificationTime);
 }
 
+static const qint64 MOST = 50 << 20;
+
+// players name all sorts of files as the cover, only real pictures of a sane size get in
+bool picture(const QByteArray &data) {
+    return data.size() <= MOST && (data.startsWith("\xff\xd8\xff") || data.startsWith("\x89PNG\r\n\x1a\n") || data.startsWith("GIF8") || data.startsWith("BM") || (data.startsWith("RIFF") && data.mid(8, 4) == "WEBP") || data.mid(4, 4) == "ftyp");
+}
+
 static std::optional<QByteArray> slurp(const QString &path) {
     QFile file(path);
-    if (!file.open(QIODevice::ReadOnly)) {
-        complain(path + ": " + file.errorString());
+    if (!QFileInfo(path).isFile() || !file.open(QIODevice::ReadOnly)) {
+        complain(path + " cannot be read");
         return {};
     }
-    return file.readAll();
+    const QByteArray data = file.read(MOST + 1);
+    if (picture(data))
+        return data;
+    complain(path + " is no picture");
+    return {};
 }
 
 static int covers(const QStringList &given) {
@@ -136,7 +147,7 @@ static int covers(const QStringList &given) {
         } else if (QDir::isAbsolutePath(from)) {
             data = slurp(from);
         }
-        if (!data || data->isEmpty() || !QDir().mkpath(now))
+        if (!data || !picture(*data) || !QDir().mkpath(now))
             return 1;
         const QString path = now + "/" + QCryptographicHash::hash(*data, QCryptographicHash::Md5).toHex();
         if (!write(path, *data))
@@ -197,7 +208,8 @@ static std::optional<double> measure(QNetworkAccessManager &net, double latitude
     const QJsonObject at = reply["latlon_position"].toObject();
     if (at.isEmpty())
         return {};
-    const int x = int(at["x"].toDouble() + here.x - middle.x + .5), y = int(at["y"].toDouble() + here.y - middle.y + .5);
+    const auto cell = [](double at) { return int(qBound(-10., at + .5, 100000.)); };
+    const int x = cell(at["x"].toDouble() + here.x - middle.x), y = cell(at["y"].toDouble() + here.y - middle.y);
     double rates = 0, shares = 0;
     int frames = 0;
     for (const QJsonValue &frame : reply["radar"].toArray()) {
@@ -224,6 +236,8 @@ static std::optional<double> measure(QNetworkAccessManager &net, double latitude
                     near++;
                 }
             }
+        if (!near)
+            continue;
         rates += close / near;
         shares += double(wet) / every;
         frames++;
@@ -318,6 +332,7 @@ static int hue(const QStringList &given) {
         process.waitForFinished();
         return 1;
     };
+    static const QRegularExpression good("\\A(ct [0-9]+|xy [0-9.]+ [0-9.]+)( [A-Za-z0-9_][A-Za-z0-9_-]*)+\\z");
     if (given.value(0) == "lamps")
         return run({"get", "light", "--json"});
     if (given.value(0) != "set")
@@ -325,6 +340,8 @@ static int hue(const QStringList &given) {
     bool failed = false;
     for (const QString &order : given.mid(1)) {
         const QStringList part = order.split(' ', Qt::SkipEmptyParts);
+        if (!good.match(order).hasMatch())
+            return 2;
         if (part.value(0) == "xy")
             failed |= run(QStringList{"set", "light"} + part.mid(3) + QStringList{"--cie-x", part.value(1), "--cie-y", part.value(2), "--transition-time", "2s"}) != 0;
         else if (part.value(0) == "ct")

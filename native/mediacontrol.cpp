@@ -98,7 +98,7 @@ void Mpris::listen() {
 
 // the cover comes as a part of the text, everything else here wants a file
 static QString keep(const QByteArray &picture) {
-    if (picture.isEmpty())
+    if (!::picture(picture))
         return {};
     const QString folder = cache() + "/playing", path = folder + "/" + QCryptographicHash::hash(picture, QCryptographicHash::Md5).toHex();
     if (!QFile::exists(path)) {

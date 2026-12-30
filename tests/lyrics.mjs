@@ -61,5 +61,13 @@ same(["Song (feat. Her)", "Song - Remastered 2011", "Song - 2009 Remaster", "Ant
 const found = [{ id: 1, duration: 200, syncedLyrics: "a" }, { id: 2, duration: 211, syncedLyrics: "a" }, { id: 3, duration: 210 }, { id: 4, duration: 209.5, syncedLyrics: "a" }];
 same([best(found, { length: 210 })?.id, best(found, { length: 300 }), best({ error: 1 }, { length: 1 })], [4, null, null], "closest length");
 
+// lyrics come from strangers: whatever they are, the answer is quick and small
+const since = Date.now();
+same([stamped("[00:01.00]".repeat(400000) + "x"), read({ syncedLyrics: "[00:01.00] a\n".repeat(300000) }), read({ lyricsfile: "lines:\n" + "- text: a\n  start_ms: 1\n".repeat(200000) }), stamped(("[1:1]" + " ".repeat(5000) + "\n").repeat(200))].map(l => l.length <= 3000), [true, true, true, true], "far too many lines");
+same(plain("(".repeat(100000) + " - ".repeat(50000)).length <= 400, true, "endless title");
+same([read({ syncedLyrics: { a: 1 }, lyricsfile: 5 }), read([]), read("x"), read(7)], [[], [], [], []], "wrong types");
+same([best([null, 5, "x", {}], { length: 1 })], [null], "wrong entries");
+same(Date.now() - since < 3000, true, "quick");
+
 console.log(`${good} passed, ${bad} failed`);
 process.exit(bad ? 1 : 0);

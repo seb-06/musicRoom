@@ -23,7 +23,7 @@ Column {
 
     Process {
         id: chooser
-        command: ["sh", "-c", 'title="Pictures for the record box"; if command -v kdialog >/dev/null; then exec kdialog --title "$title" --getexistingdirectory "$1"; else exec zenity --file-selection --directory --title "$title" --filename "$1/"; fi', "sh", root.value === "" ? root.home : root.value.replace(/^~(?=\/|$)/, root.home)]
+        command: ["sh", "-c", 'title="Pictures for the record box"; if command -v osascript >/dev/null; then exec osascript -e "on run a" -e "POSIX path of (choose folder with prompt (item 1 of a) default location POSIX file (item 2 of a))" -e "end run" "$title" "$1"; elif command -v kdialog >/dev/null; then exec kdialog --title "$title" --getexistingdirectory "$1"; else exec zenity --file-selection --directory --title "$title" --filename "$1/"; fi', "sh", root.value === "" ? root.home : root.value.replace(/^~(?=\/|$)/, root.home)]
         stdout: StdioCollector {
             onStreamFinished: root.use(text)
         }

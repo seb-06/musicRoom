@@ -2,6 +2,17 @@
 # covers.sh recent KEEP | remember FILE KEEP [ALBUM] | folder DIR | fetch URL
 store="${XDG_CACHE_HOME:-${HOME:?}/.cache}/musicroom/covers"
 
+most=52428800
+
+# players name all sorts of files as the cover, only real pictures of a sane size get in
+picture() {
+    [ -f "$1" ] && [ -s "$1" ] && [ "$(wc -c < "$1")" -le "$most" ] || return 1
+    case "$(head -c 12 -- "$1" | od -An -tx1 | tr -d ' \n')" in
+    ffd8ff* | 89504e470d0a1a0a* | 47494638* | 424d* | 52494646????????57454250 | ????????66747970*) return 0 ;;
+    *) return 1 ;;
+    esac
+}
+
 recent() {
     ls -t -- "$store" 2>/dev/null | grep -xE '[0-9a-f]{32}' | head -n "$1" | while IFS= read -r name; do
         album=
@@ -15,6 +26,7 @@ recent)
     recent "$2"
     ;;
 remember)
+    picture "$2" || exit 1
     mkdir -p -- "$store" && sum=$(md5sum < "$2") && sum=${sum%% *} || exit 1
     if [ -e "$store/$sum" ]; then
         touch -- "$store/$sum"
@@ -36,12 +48,12 @@ fetch)
     trap 'rm -f -- "$part"' EXIT
     trap 'exit 1' INT TERM HUP
     case "$2" in
-    /*) cp -- "$2" "$part" ;;
+    /*) picture "$2" && cp -- "$2" "$part" ;;
     http://* | https://*) curl -sSfL --proto '=http,https' --max-time 20 --max-filesize 20M -A music-room/1 -o "$part" -- "$2" ;;
     data:image/*\;base64,*) printf '%s' "${2#*,}" | base64 -d > "$part" ;;
     *) exit 1 ;;
     esac || exit 1
-    [ -s "$part" ] || exit 1
+    picture "$part" || exit 1
     sum=$(md5sum < "$part") && sum=${sum%% *} || exit 1
     mv -- "$part" "$now/$sum"
     ls -t -- "$now" | grep -xE '[0-9a-f]{32}' | tail -n +9 | while IFS= read -r old; do

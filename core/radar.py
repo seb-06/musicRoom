@@ -3,7 +3,6 @@
 stdin {"latitude": .., "longitude": ..}, stdout a forecast in the format of Open-Meteo.
 The room itself passes {"name": "Berlin"} as an argument and finds the place in the answer.
 The forecast is asked for to about a kilometre, the radar only for the region, ten kilometres around."""
-import gzip
 import json
 import sys
 from concurrent.futures import ThreadPoolExecutor
@@ -11,21 +10,23 @@ from datetime import datetime, timedelta, timezone
 from math import cos, radians, sin, tan
 from urllib.parse import urlencode
 from urllib.request import Request, urlopen
+from zlib import decompressobj
 
 FORECAST = 'https://api.open-meteo.com/v1/forecast'
 SEARCH = 'https://geocoding-api.open-meteo.com/v1/search'
 RADAR = 'https://api.brightsky.dev/radar'
 CURRENT = 'temperature_2m,relative_humidity_2m,apparent_temperature,is_day,precipitation,weather_code,surface_pressure,wind_speed_10m,wind_direction_10m,cloud_cover'
 HOURLY = 'temperature_2m,weather_code,precipitation_probability,wind_speed_10m,apparent_temperature,relative_humidity_2m,surface_pressure,visibility,cloud_cover,uv_index,dew_point_2m,is_day'
+MOST = 8 << 20
 DAILY = 'sunrise,sunset,moonrise,moonset,temperature_2m_max,temperature_2m_min,weather_code,precipitation_probability_max'
 
 
 def get(url, **query):
     request = Request(f'{url}?{urlencode(query)}', headers={'User-Agent': 'music-room/1', 'Accept-Encoding': 'gzip'})
     with urlopen(request, timeout=9) as reply:
-        body = reply.read()
+        body = reply.read(MOST)
         if reply.headers.get('Content-Encoding') == 'gzip':
-            body = gzip.decompress(body)
+            body = decompressobj(31).decompress(body, MOST)
     return json.loads(body)
 
 

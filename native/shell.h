@@ -15,6 +15,7 @@
 QString self();
 QStringList translated(const QStringList &command);
 QString cache();
+bool picture(const QByteArray &data);
 QString appName(const QString &bundle);
 
 class Bag : public QObject {

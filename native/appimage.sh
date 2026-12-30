@@ -37,8 +37,9 @@ rm -rf "$dir/usr/qml/QtQml/XmlListModel"
 find "$dir/usr/qml" \( -name '*.qmltypes' -o -name '*.debug' -o -name 'objects-*' \) -prune -exec rm -r {} +
 
 # everything these need, except what belongs to the system (graphics, fonts, C library)
-system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|stdc\+\+|gcc_s|GL|EGL|GLX|GLdispatch|OpenGL|gbm|drm|fontconfig|freetype|expat|z|glib-2\.0|gthread-2\.0|pcre|wayland-[a-z]+|X11|xcb|Xau|Xdmcp|dbus-1|systemd|bsd|md|gpg-error|gcrypt|cap|lzma|zstd|lz4)\.so.*)$'
-cp -L /usr/lib/x86_64-linux-gnu/lib{ssl,crypto}.so.3 "$dir/usr/lib"
+system='^(ld-linux.*|lib(c|m|dl|rt|pthread|resolv|util|stdc\+\+|gcc_s|GL|EGL|GLX|GLdispatch|OpenGL|gbm|drm|fontconfig|freetype|expat|z|glib-2\.0|gthread-2\.0|pcre|wayland-[a-z]+|X11|xcb|Xau|Xdmcp|dbus-1|systemd|bsd|md|gpg-error|gcrypt|cap|lzma|zstd|lz4|ssl|crypto)\.so.*)$'
+mkdir "$dir/usr/lib/spare"
+cp -L /usr/lib/x86_64-linux-gnu/lib{ssl,crypto}.so.3 "$dir/usr/lib/spare"
 more=yes
 while [ -n "$more" ]; do
     more=

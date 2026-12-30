@@ -1,5 +1,12 @@
 .pragma library
 
+// anybody can add lyrics, and any website can name a song
+const MOST = 1000000, ROWS = 3000, LONG = 400;
+
+function rows(text) {
+    return String(text ?? "").slice(0, MOST).split(/\r?\n/, ROWS * 20).map(r => r.slice(0, LONG));
+}
+
 function line(t, x, words) {
     return {
         t: t,
@@ -16,7 +23,7 @@ function line(t, x, words) {
 // [01:02.34] words
 function stamped(text) {
     const out = [], shift = Number(/^\[offset:\s*([+-]?\d+)\]/im.exec(text ?? "")?.[1] ?? 0) / 1000;
-    for (const row of (text ?? "").split(/\r?\n/)) {
+    for (const row of rows(text)) {
         const stamps = /^\s*((?:\[\d+:\d+(?:[.:]\d+)?\]\s*)+)(.*)$/.exec(row);
         if (!stamps)
             continue;
@@ -45,7 +52,7 @@ function value(text) {
 function timed(text) {
     const out = [];
     let row = null, word = null, inside = false;
-    for (const raw of (text ?? "").split(/\r?\n/)) {
+    for (const raw of rows(text)) {
         if (/^\S/.test(raw) && !raw.startsWith("-"))
             inside = raw.startsWith("lines:");
         if (!inside)
@@ -79,15 +86,15 @@ function read(found) {
     if (!found || found.instrumental)
         return [];
     const words = timed(found.lyricsfile);
-    return words.length > 0 ? words : stamped(found.syncedLyrics);
+    return (words.length > 0 ? words : stamped(found.syncedLyrics)).slice(0, ROWS);
 }
 
 // without (feat. somebody) and - Remastered 2011
 function plain(title) {
-    return title.replace(/\s*[(\[](?:feat|ft|with|remaster|live|deluxe|bonus|explicit)[^)\]]*[)\]]/gi, "").replace(/\s+-\s+[^-]*(?:remaster|version|edit|mix|mono|stereo)[^-]*$/i, "").trim() || title;
+    return title.slice(0, LONG).replace(/\s*[(\[](?:feat|ft|with|remaster|live|deluxe|bonus|explicit)[^)\]]*[)\]]/gi, "").replace(/\s+-\s+[^-]*(?:remaster|version|edit|mix|mono|stereo)[^-]*$/i, "").trim() || title;
 }
 
 function best(all, song) {
     const far = one => song.length > 0 && one.duration > 0 ? Math.abs(one.duration - song.length) : 2;
-    return (Array.isArray(all) ? all : []).filter(one => one.syncedLyrics && far(one) <= 3).sort((a, b) => far(a) - far(b))[0] ?? null;
+    return (Array.isArray(all) ? all : []).filter(one => one?.syncedLyrics && far(one) <= 3).sort((a, b) => far(a) - far(b))[0] ?? null;
 }

@@ -16,7 +16,9 @@ lamps)
 set)
     shift
     failed=0
+    set -f
     for order in "$@"; do
+        printf '%s' "$order" | tr '\n' '!' | grep -qxE '(ct [0-9]+|xy [0-9.]+ [0-9.]+)( [A-Za-z0-9_][A-Za-z0-9_-]*)+' || exit 2
         # shellcheck disable=SC2086
         set -- $order
         case "$1" in

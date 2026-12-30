@@ -14,6 +14,7 @@
 #include <QSaveFile>
 #include <QStandardPaths>
 #include <cstdio>
+#include <dlfcn.h>
 
 int tool(const QStringList &given);
 
@@ -22,6 +23,17 @@ musicroom run                                                  the room, until i
 musicroom start|stop|toggle|play|fetch|status                  the room in the background
 musicroom autostart on|off|status                              start it at login
 )";
+
+#ifndef Q_OS_MACOS
+// the system's OpenSSL gets security updates, the one in the AppImage is only for systems without
+static void encrypt() {
+    if (dlopen("libssl.so.3", RTLD_NOW | RTLD_GLOBAL))
+        return;
+    const QString spare = QFileInfo(QFile::symLinkTarget("/proc/self/exe")).path() + "/../lib/spare/";
+    for (const char *name : {"libcrypto.so.3", "libssl.so.3"})
+        dlopen(QFile::encodeName(spare + name).constData(), RTLD_NOW | RTLD_GLOBAL);
+}
+#endif
 
 static int fail(const char *why) {
     fprintf(stderr, "%s\n", why);
@@ -191,10 +203,13 @@ static void teach() {
 
 int main(int argc, char **argv) {
     static const QStringList pages{"room", "desk", "covers", "turntable", "text", "colour", "behaviour"}, commands{"start", "stop", "toggle", "play", "fetch", "status", "autostart"};
-#ifdef Q_OS_MACOS
+#ifndef Q_OS_MACOS
+    encrypt();
+#else
     if (qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR")) {
         const QString folder = QDir::homePath() + "/Library/Caches/musicroom";
         QDir().mkpath(folder);
+        QFile::setPermissions(folder, QFile::ReadOwner | QFile::WriteOwner | QFile::ExeOwner);
         qputenv("XDG_RUNTIME_DIR", folder.toLocal8Bit());
     }
 #endif

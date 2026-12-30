@@ -23,6 +23,12 @@ jobs:
           cmake --build build
       - name: Try it
         run: native/mac/try.sh "build/stage/Music Room.app/Contents/MacOS/musicroom" seen
+      - name: Strange covers and orders
+        run: |
+          brew install coreutils
+          export PATH="$(brew --prefix)/opt/coreutils/libexec/gnubin:$PATH"
+          tests/covers.sh "$PWD/build/stage/Music Room.app/Contents/MacOS/musicroom"
+          tests/lamps.sh "$PWD/build/stage/Music Room.app/Contents/MacOS/musicroom"
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with:
