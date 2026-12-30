@@ -778,6 +778,8 @@ Item {
             ink: Qt.lighter(scene.a4, 1.12)
             lit: Qt.lighter(scene.g4, 1.04)
             shade: Qt.alpha(scene.a0, 0.55)
+            edge: Qt.tint(scene.a1, Qt.alpha(scene.a0, 0.45))
+            unit: root.unit * root.density
         }
 
         MouseArea {

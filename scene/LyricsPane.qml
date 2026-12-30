@@ -13,9 +13,13 @@ Item {
     property color ink
     property color lit
     property color shade
+    property color edge
+    property real unit: 1
 
     readonly property real size: settings.size
     readonly property string family: settings.font
+    readonly property real depth: settings.depth ?? 0
+    readonly property real room: Math.ceil(10 * size * depth)
     readonly property bool singing: settings.lyrics && lines.length > 0
     readonly property bool busy: singing || settings.title && title !== ""
     readonly property real anchorY: 112
@@ -66,18 +70,31 @@ Item {
         color: root.ink
         font.family: root.family
         horizontalAlignment: root.settings.align === "centre" ? Text.AlignHCenter : root.settings.align === "right" ? Text.AlignRight : Text.AlignLeft
-        style: Text.Raised
+        style: root.depth > 0 ? Text.Normal : Text.Raised
         styleColor: root.shade
         wrapMode: Text.Wrap
         textFormat: Text.PlainText
         renderType: Text.QtRendering
     }
 
+    component Block: ShaderEffect {
+        property real deep
+        readonly property vector2d reach: Qt.vector2d(deep * 0.75 / width, deep / height)
+        readonly property color edge: root.edge
+        fragmentShader: Qt.resolvedUrl("../shaders/block.frag.qsb")
+    }
+
     Item {
         id: viewport
-        width: parent.width
+        width: parent.width + root.room
         height: root.tall
         clip: true
+        layer.enabled: root.depth > 0 && opacity > 0
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.ceil(width * root.unit), Math.ceil(height * root.unit))
+        layer.effect: Block {
+            deep: 7 * root.size * root.depth
+        }
         opacity: root.singing && !root.resting ? 1 : 0
         Behavior on opacity {
             NumberAnimation {
@@ -87,7 +104,7 @@ Item {
 
         Column {
             id: column
-            width: parent.width
+            width: root.width
             spacing: 18 * root.size
             y: {
                 const at = Math.max(0, root.cursor), low = Math.floor(at);
@@ -176,22 +193,40 @@ Item {
             }
         }
 
-        Ink {
-            width: parent.width
-            text: root.title
-            font.pixelSize: (root.singing ? 23 : 48) * root.size
-            font.weight: Font.Bold
-            maximumLineCount: root.singing ? 1 : 3
-            elide: Text.ElideRight
-        }
-        Ink {
-            width: parent.width
-            text: root.artist
-            font.pixelSize: (root.singing ? 17 : 25) * root.size
-            font.weight: Font.Medium
-            opacity: 0.82
-            maximumLineCount: 1
-            elide: Text.ElideRight
+        Item {
+            width: parent.width + root.room
+            height: names.height
+            Item {
+                width: parent.width
+                height: names.height + root.room
+                layer.enabled: root.depth > 0 && root.settings.title
+                layer.smooth: true
+                layer.textureSize: Qt.size(Math.ceil(width * root.unit), Math.ceil(height * root.unit))
+                layer.effect: Block {
+                    deep: (root.singing ? 3.5 : 7) * root.size * root.depth
+                }
+                Column {
+                    id: names
+                    spacing: 5
+                    Ink {
+                        width: root.width
+                        text: root.title
+                        font.pixelSize: (root.singing ? 23 : 48) * root.size
+                        font.weight: Font.Bold
+                        maximumLineCount: root.singing ? 1 : 3
+                        elide: Text.ElideRight
+                    }
+                    Ink {
+                        width: root.width
+                        text: root.artist
+                        font.pixelSize: (root.singing ? 17 : 25) * root.size
+                        font.weight: Font.Medium
+                        opacity: 0.82
+                        maximumLineCount: 1
+                        elide: Text.ElideRight
+                    }
+                }
+            }
         }
         Item {
             width: 1

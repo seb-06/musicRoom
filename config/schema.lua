@@ -62,6 +62,7 @@ return {
         flag('progress', true),
         number('size', 1, 0.7, 1.4),
         text('font', 'Inter Display'),
+        number('depth', 0, 0, 1, 'letters with a solid edge'),
         pick('align', 'left', 'centre', 'right'),
         flag('match', true, 'compare the timing with other lyrics sources'),
         number('offset', 0, -3000, 3000, 'ms'),

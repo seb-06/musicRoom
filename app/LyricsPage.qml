@@ -40,6 +40,15 @@ Page {
             step: 0.05
             show: v => Math.round(v * 100) + " %"
         }
+        Slide {
+            path: "text.depth"
+            label: "Depth"
+            note: "Turns the letters into solid blocks"
+            from: 0
+            to: 1
+            step: 0.05
+            show: v => v === 0 ? "flat" : Math.round(v * 100) + " %"
+        }
         Chips {
             path: "text.align"
             label: "Alignment"
