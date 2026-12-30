@@ -34,6 +34,8 @@ Item {
     property real lyricClock: 0
     property var weather: ({})
     property int frameInterval: 33
+    property bool saving: false
+    readonly property int pace: saving ? Math.max(83, frameInterval) : frameInterval
     property alias sleeper: sleeper
     property alias tonearm: tonearm
     property alias remote: remote
@@ -312,7 +314,7 @@ Item {
 
     Timer {
         property real last: 0
-        interval: words.gliding || root.strolling ? Math.min(16, root.frameInterval) : root.frameInterval
+        interval: words.gliding || root.strolling ? Math.min(root.saving ? 33 : 16, root.pace) : root.pace
         repeat: true
         running: root.moves && root.visible
         onRunningChanged: last = 0
@@ -592,6 +594,11 @@ Item {
         height: 1080 * root.unit
         anchors.centerIn: parent
         blending: false
+        // fewer pixels on battery, the lyrics lie above it and stay sharp
+        readonly property real fine: Math.max(1, root.density * 0.6)
+        layer.enabled: root.saving && fine < root.density
+        layer.smooth: true
+        layer.textureSize: Qt.size(Math.ceil(width * fine), Math.ceil(height * fine))
 
         property var room: pictureBake
         property var mask: maskBake
@@ -604,7 +611,7 @@ Item {
 
         property real time: root.time
         property real spin: root.spin
-        property real sweep: root.speed * root.deck.rpm * Math.PI / 30 * root.frameInterval / 1000
+        property real sweep: root.speed * root.deck.rpm * Math.PI / 30 * root.pace / 1000
         property real lamp: 0.5 * Math.sin(root.time * 0.7) + 0.3 * Math.sin(root.time * 1.9 + 1)
         property real rain: 0
         property real snow: 0

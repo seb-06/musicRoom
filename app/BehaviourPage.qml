@@ -68,7 +68,16 @@ Page {
         Toggle {
             path: "behaviour.freeze"
             label: "Stand still behind windows"
-            note: "A tiled window in front hides the lyrics and turns the room into a still picture until the next song"
+            note: "A " + (Qt.platform.os === "osx" ? "desktop mostly covered by windows" : "tiled window in front") + " hides the lyrics and turns the room into a still picture until the next song"
+        }
+        Chips {
+            path: "behaviour.battery"
+            label: "On battery"
+            note: "Calm means 12 frames per second and a slightly softer picture"
+            options: [["calm", "Calm"], ["still", "Stand still"], ["full", "As usual"]].map(o => ({
+                        value: o[0],
+                        label: o[1]
+                    }))
         }
     }
     Group {

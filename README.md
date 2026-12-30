@@ -145,7 +145,9 @@ Titles, covers and lyrics come from websites and databases anybody can write to.
 
 ## Power
 
-While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. On macOS it rests while windows cover all of it. The frame rate is on the Behaviour page. Drawn covers are painted once per album and cost nothing after that.
+While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. On macOS it does so while windows cover about two thirds of the desktop. The frame rate is on the Behaviour page. Drawn covers are painted once per album and cost nothing after that.
+
+On battery it draws 12 frames a second, and on sharp displays fewer pixels. It can also stand still there, or go on as usual, see **On battery** on the Behaviour page.
 
 With the hyprglass plugin and `hg.layer("*")`, exclude the full-screen layers. Glass behind them is never visible but costs more than the room itself:
 

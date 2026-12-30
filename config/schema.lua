@@ -81,6 +81,7 @@ return {
         number('linger', 600, 0, 86400, 'seconds, the maximum means until the player is closed'),
         number('fps', 30, 10, 60),
         flag('freeze', true),
+        pick('battery', 'calm', 'still', 'full'),
         flag('videos', false),
         list('monitors', 'empty for all, else names such as "DP-3"'),
         list('ignore', 'players, such as "spotify"'),

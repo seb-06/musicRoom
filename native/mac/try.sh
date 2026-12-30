@@ -36,6 +36,10 @@ grep -q '^pause\|^toggle' "$MC/calls" && echo "ok   a click on the record pauses
 "$program" --tool lua "$here/../../config/settings.lua" set "$HOME/.config/musicroom/settings.lua" text.depth=0.25 | cut -c1-80
 grep -q 'depth = 0.25' "$HOME/.config/musicroom/settings.lua" && echo "ok   saves settings" || { echo "BAD  saves settings"; bad=1; }
 ps -o %cpu,rss -p "$room"
+for style in painted comic twotone; do
+    "$program" --tool lua "$here/../../config/settings.lua" set "$HOME/.config/musicroom/settings.lua" covers.drawn=true covers.style=$style > /dev/null
+    sleep 4; picture "drawn-$style"
+done
 "$program" text > "$seen/app.log" 2>&1 & app=$!
 sleep 9; picture 2-settings
 kill "$app"
@@ -44,13 +48,20 @@ sleep 8
 want "television for videos" '"kind":"video"'
 picture 3-video
 kill -0 "$room" 2>/dev/null || { echo "BAD  the room ended too early"; bad=1; }
-"$seen/bin/stand" cover & cover=$!
-sleep 4
-before=$(busy); sleep 5; behind=$(($(busy) - before))
-kill "$cover"; sleep 3
+"$seen/bin/stand" cover 0.35 & cover=$!
+sleep 5
+want "goes on beside a small window" '"moving":true'
 before=$(busy); sleep 5; visible=$(($(busy) - before))
+kill "$cover"
+"$seen/bin/stand" cover 0.85 & cover=$!
+sleep 5
+want "rests behind a large window" '"moving":false'
+picture 4-behind
+before=$(busy); sleep 5; behind=$(($(busy) - before))
+kill "$cover"; sleep 4
+want "goes on afterwards" '"moving":true'
 echo "processor time in 5 s: visible $visible, behind a window $behind (hundredths of a second)"
-[ $((behind * 3)) -lt "$visible" ] && echo "ok   rests behind a window" || { echo "BAD  works behind a window"; bad=1; }
+[ $((behind * 3)) -lt "$visible" ] && echo "ok   needs little there" || { echo "BAD  works behind a window"; bad=1; }
 "$program" stop; sleep 2
 if kill -0 "$room" 2>/dev/null; then echo "BAD  still runs"; bad=1; kill "$room"; else echo "ok   stops"; fi
 
@@ -60,16 +71,18 @@ stand="$seen/Stand.app/Contents"; mkdir -p "$stand/MacOS"; cp "$seen/bin/stand" 
 printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.musicroom.stand</string><key>CFBundleName</key><string>Stand</string><key>CFBundleExecutable</key><string>stand</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$stand/Info.plist"
 codesign -s - --force "$seen/Stand.app"
 # as it starts at login, where Homebrew is not in the path
-env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$program" run >> "$seen/room.log" 2>&1 & room=$!
+env -i HOME="$HOME" TMPDIR="$TMPDIR" MUSICROOM_BATTERY=1 PATH=/usr/bin:/bin:/usr/sbin:/sbin "$program" run >> "$seen/room.log" 2>&1 & room=$!
 sleep 5
 want "waits without a player" '"showing":false'
 "$stand/MacOS/stand" player > "$seen/stand.log" & player=$!
 sleep 10
 echo "media-control says: $(media-control get | cut -c1-400)"
+want "knows it is on battery" '"moving":true,"battery":true'
+before=$(busy); sleep 5; echo "processor time in 5 s on battery: $(($(busy) - before))"
 want "sees a real player" '"player":"Stand"'
 want "sees it playing" '"playing":true'
 want "has its cover" '"covers":2'
-picture 4-real
+picture 5-real
 "$program" play; sleep 3
 want "pauses it" '"playing":false'
 "$program" play; sleep 3
@@ -79,6 +92,7 @@ echo "after the player: $(status | cut -c1-120)"
 cat "$seen/stand.log"
 "$program" stop; sleep 2
 [ "$(pgrep -f "media-control stream" | wc -l)" -eq 0 ] && echo "ok   leaves nothing running" || { echo "BAD  media-control still runs"; bad=1; }
+grep -qE "Failed to|error:|Error:|Unable to" "$seen/room.log" "$seen/app.log" && { echo "BAD  errors in the log"; bad=1; }
 echo "--- room"; cat "$seen/room.log"; echo "--- settings"; cat "$seen/app.log"
 rm -rf "$seen/home" "$seen/bin" "$seen/Stand.app"
 exit $bad

@@ -3,6 +3,8 @@
 #include <QCoreApplication>
 #include <QCursor>
 #include <QMouseEvent>
+#include <QRegion>
+#include <QTimer>
 #include <unordered_map>
 #import <AppKit/AppKit.h>
 #import <Carbon/Carbon.h>
@@ -87,6 +89,22 @@ static NSPanel *spotFor(QQuickWindow *room) {
     return panel;
 }
 
+// the menu bar and the gaps between windows nearly always leave something of the desktop to see
+static bool mostlyCovered(QScreen *screen) {
+    const QRect all = screen->availableGeometry();
+    QRegion open(all);
+    NSArray *windows = CFBridgingRelease(CGWindowListCopyWindowInfo(kCGWindowListOptionOnScreenOnly | kCGWindowListExcludeDesktopElements, kCGNullWindowID));
+    for (NSDictionary *one in windows) {
+        CGRect at;
+        if ([one[(id)kCGWindowLayer] intValue] == 0 && [one[(id)kCGWindowAlpha] doubleValue] > 0.9 && CGRectMakeWithDictionaryRepresentation((__bridge CFDictionaryRef)one[(id)kCGWindowBounds], &at))
+            open -= QRectF::fromCGRect(at).toRect();
+    }
+    qint64 left = 0;
+    for (const QRect &part : open)
+        left += qint64(part.width()) * part.height();
+    return left * 3 < qint64(all.width()) * all.height();
+}
+
 void PanelWindow::show() {
     QScreen *on = m_screen ? m_screen->screen : screen();
     if (!m_placed && m_shown) {
@@ -103,22 +121,36 @@ void PanelWindow::show() {
                 [panel close];
             spots.erase(gone);
         });
-        NSWindow *window = native(this);
-        [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeOcclusionStateNotification object:window queue:nil usingBlock:^(NSNotification *note) {
-            if (manager && m_shown)
-                manager->cover(on, !(((NSWindow *)note.object).occlusionState & NSWindowOcclusionStateVisible));
-        }];
+        m_watch = new QTimer(this);
+        m_watch->setTimerType(Qt::VeryCoarseTimer);
+        m_watch->setInterval(2000);
+        const auto look = [this, on = QPointer<QScreen>(on)] {
+            if (manager && m_shown && on)
+                manager->cover(on, !(native(this).occlusionState & NSWindowOcclusionStateVisible) || mostlyCovered(on));
+        };
+        connect(m_watch, &QTimer::timeout, this, look);
+        const QPointer<PanelWindow> self(this);
+        const auto soon = ^(NSNotification *) {
+            if (self)
+                QTimer::singleShot(250, self, look);
+        };
+        [NSNotificationCenter.defaultCenter addObserverForName:NSWindowDidChangeOcclusionStateNotification object:native(this) queue:nil usingBlock:soon];
+        for (NSNotificationName name in @[NSWorkspaceActiveSpaceDidChangeNotification, NSWorkspaceDidActivateApplicationNotification, NSWorkspaceDidHideApplicationNotification, NSWorkspaceDidTerminateApplicationNotification])
+            [NSWorkspace.sharedWorkspace.notificationCenter addObserverForName:name object:nil queue:nil usingBlock:soon];
     }
     QQuickWindow::setVisible(m_shown);
     if (m_shown) {
+        m_watch->start();
         NSWindow *window = native(this);
         window.level = CGWindowLevelForKey(kCGDesktopWindowLevelKey);
         window.collectionBehavior = EVERYWHERE;
         window.ignoresMouseEvents = YES;
         window.hasShadow = NO;
         [window orderFrontRegardless];
-    } else if (manager) {
-        manager->cover(on, false);
+    } else if (m_placed) {
+        m_watch->stop();
+        if (manager)
+            manager->cover(on, false);
     }
     cut();
 }
@@ -177,7 +209,7 @@ void ToplevelManager::drop(Toplevel *one) {
     one->deleteLater();
 }
 
-// macOS only says whether anything of the room can still be seen, that counts as a maximised window
+// a desktop under windows counts as a maximised window
 void ToplevelManager::cover(QScreen *screen, bool covered) {
     Toplevel *known = nullptr;
     for (QObject *one : std::as_const(m_list.all))

@@ -21,6 +21,13 @@ jobs:
         run: |
           cmake -G Ninja -S native -B build -DCMAKE_PREFIX_PATH="$(brew --prefix)"
           cmake --build build
+      - name: Shaders
+        run: |
+          mkdir metal
+          for one in build/stage/*.app/Contents/Resources/share/{shaders,native}/*.qsb; do
+            qsb -x msl,12 -o "metal/$(basename "$one" .qsb).metal" "$one" > /dev/null
+          done
+          swift native/mac/shaders.swift metal
       - name: Try it
         run: native/mac/try.sh "build/stage/Music Room.app/Contents/MacOS/musicroom" seen
       - name: Strange covers and orders

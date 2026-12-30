@@ -48,7 +48,7 @@ vec3 painted(vec2 uv) {
     return clamp(mix(vec3(grey(even)), even, 1.10), 0.0, 1.0);
 }
 
-float level(float l) {
+float graded(float l) {
     vec4 at = middle + spread * vec4(-1.05, -0.35, 0.35, 1.05);
     float w = clamp(fwidth(l) * 0.7, 0.003, 0.05);
     return dot(smoothstep(at - w, at + w, vec4(l)), vec4(1.0));
@@ -69,12 +69,12 @@ vec3 paper(vec2 uv) {
     vec3 s = sharp(uv), b = soft(uv);
     float kept = fine(s, b, 0.12, 0.24);
     vec3 o = even(lab(mix(b, s, kept)));
-    float n = level(o.x), shadow = 0.0, lit = 0.0;
+    float n = graded(o.x), shadow = 0.0, lit = 0.0;
     for (int i = 1; i <= 4; i++) {
         vec2 way = vec2(0.9, -1.9) * float(i) / 640.0;
-        shadow = max(shadow, clamp(level(lab(soft(uv + way)).x) - n, 0.0, 1.0) * (1.15 - 0.22 * float(i)));
+        shadow = max(shadow, clamp(graded(lab(soft(uv + way)).x) - n, 0.0, 1.0) * (1.15 - 0.22 * float(i)));
     }
-    lit = clamp(n - level(lab(soft(uv + vec2(0.7, -1.4) / 640.0)).x), 0.0, 1.0);
+    lit = clamp(n - graded(lab(soft(uv + vec2(0.7, -1.4) / 640.0)).x), 0.0, 1.0);
     o.x = toned(n, o.x);
     vec3 c = unlab(o);
     c *= 1.0 - 0.42 * shadow * (1.0 - kept);
@@ -104,7 +104,7 @@ vec3 comic(vec2 uv) {
     vec3 s = sharp(uv), b = soft(uv);
     float kept = fine(s, b, 0.13, 0.25);
     vec3 o = even(lab(mix(b, s, kept)));
-    o.x = min(0.97, toned(level(o.x), o.x) + 0.05);
+    o.x = min(0.97, toned(graded(o.x), o.x) + 0.05);
     o.yz *= 1.12;
     float dark = clamp((middle - 1.5 * spread) * 0.45, 0.02, 0.14);
     return mix(INK, unlab(o), drawnLines(uv, 0.85, 9.0, dark));
@@ -152,7 +152,7 @@ vec3 dotted(vec2 uv) {
 vec3 twotone(vec2 uv) {
     vec3 s = sharp(uv), b = soft(uv);
     float l = lab(mix(b, s, fine(s, b, 0.10, 0.22))).x;
-    return vec3(clamp(0.5 + (toned(level(l), l) - middle) / (3.0 * max(spread, 0.12)), 0.02, 0.98));
+    return vec3(clamp(0.5 + (toned(graded(l), l) - middle) / (3.0 * max(spread, 0.12)), 0.02, 0.98));
 }
 
 vec3 styled(vec2 uv) {

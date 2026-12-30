@@ -24,6 +24,12 @@ Item {
     readonly property bool recolor: conf !== null && conf.colour.system && conf.colour.source === "cover" && !video
 
     property bool suspended: false
+    readonly property bool onBattery: power.item?.low ?? false
+    readonly property string thrift: onBattery ? conf?.behaviour.battery ?? "calm" : "full"
+    Loader {
+        id: power
+        source: "core/Power.qml"
+    }
     readonly property var player: host.player
     property string kind: ""
     property bool video: false
@@ -328,6 +334,8 @@ Item {
                 playing: root.playing,
                 kind: root.kind,
                 suspended: root.suspended,
+                moving: root.watched,
+                battery: root.onBattery,
                 player: root.player?.identity ?? "",
                 lyrics: root.words.state,
                 lines: root.lines.length,
@@ -426,7 +434,7 @@ Item {
                 interval: 700
                 onTriggered: win.behind = win.covered
             }
-            readonly property bool awake: mapped && !(behind && covered && root.conf?.behaviour.freeze) && !root.host.asleep(modelData)
+            readonly property bool awake: mapped && root.thrift !== "still" && !(behind && covered && root.conf?.behaviour.freeze) && !root.host.asleep(modelData)
 
             Loader {
                 id: loader
@@ -459,6 +467,7 @@ Item {
                     leaving: !root.showing
                     resting: !win.awake
                     frameInterval: Math.round(1000 / root.conf.behaviour.fps)
+                    saving: root.thrift === "calm"
                     artColors: root.colors
                     artUrl: root.art
                     history: library.previous

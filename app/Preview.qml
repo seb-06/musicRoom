@@ -64,7 +64,7 @@ ClippingRectangle {
     Timer {
         interval: 60
         repeat: true
-        running: root.visible
+        running: root.visible && root.Window.active
         onTriggered: root.clock = (root.clock + 0.06) % 25
     }
 
@@ -86,6 +86,7 @@ ClippingRectangle {
         sourceComponent: Scene.RoomScene {
             readonly property bool sample: !Hub.music || Hub.telly && !Hub.video
             settings: Hub.values
+            animate: root.Window.active
             video: Hub.video || Hub.telly
             playing: sample ? true : Hub.news.playing
             artColors: Hub.roomColors

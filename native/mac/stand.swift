@@ -1,4 +1,4 @@
-// stand cover : a window over the whole screen
+// stand cover SHARE : a window over this share of the desktop, between menu bar and Dock
 // stand player : a player as macOS knows them, with a song and a cover
 import AppKit
 import MediaPlayer
@@ -36,9 +36,10 @@ func order(_ name: String, _ playing: @escaping () -> Bool) -> (MPRemoteCommandE
     }
 }
 
-if CommandLine.arguments.last == "cover" {
+if CommandLine.arguments[1] == "cover" {
     app.setActivationPolicy(.regular)
-    window = NSWindow(contentRect: NSScreen.main!.frame, styleMask: .borderless, backing: .buffered, defer: false)
+    let all = NSScreen.main!.visibleFrame, side = Double(CommandLine.arguments[2])!.squareRoot()
+    window = NSWindow(contentRect: NSRect(x: all.minX, y: all.minY, width: all.width * side, height: all.height * side - 32), styleMask: .titled, backing: .buffered, defer: false)
     window!.backgroundColor = .darkGray
     window!.orderFrontRegardless()
 } else {

@@ -1,5 +1,6 @@
 #include "io.h"
 #include "mpris.h"
+#include "power.h"
 #include "shell.h"
 #include "windows.h"
 #ifdef Q_OS_MACOS
@@ -195,6 +196,7 @@ static void teach() {
     qmlRegisterUncreatableMetaObject(WlrKeyboardFocus::staticMetaObject, "Quickshell.Wayland", 1, 0, "WlrKeyboardFocus", "");
     qmlRegisterSingletonType<ToplevelManager>("Quickshell.Wayland", 1, 0, "ToplevelManager", one(new ToplevelManager(qApp)));
     qmlRegisterSingletonType<Hyprland>("Quickshell.Hyprland", 1, 0, "Hyprland", one(new Hyprland(qApp)));
+    qmlRegisterSingletonType<UPower>("Quickshell.Services.UPower", 1, 0, "UPower", one(new UPower(qApp)));
     qmlRegisterSingletonType<Mpris>("Quickshell.Services.Mpris", 1, 0, "Mpris", one(new Mpris(qApp)));
     qmlRegisterUncreatableMetaObject(MprisPlaybackState::staticMetaObject, "Quickshell.Services.Mpris", 1, 0, "MprisPlaybackState", "");
     qRegisterMetaType<Edges *>();

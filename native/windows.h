@@ -87,6 +87,7 @@ private:
     QPointer<ShellScreen> m_screen;
     Edges m_anchors;
     QPointer<Region> m_region;
+    QTimer *m_watch = nullptr;
     bool m_shown = true, m_ready = false, m_placed = false;
 };
 
