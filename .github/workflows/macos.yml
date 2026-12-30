@@ -2,7 +2,7 @@
 name: macOS
 on:
   push:
-    branches: [macos]
+    branches: [main, macos]
     tags: ["v*"]
   workflow_dispatch:
 permissions:

@@ -2,7 +2,7 @@
 
 While music plays, the wallpaper turns into an illustrated listening room: the album on a turntable, lyrics on the window, your weather outside, and everything lit in the colours of the cover. Ten minutes after the music stops, your own wallpaper comes back.
 
-For Linux on Wayland, on its own or as a plugin for [DankMaterialShell](https://danklinux.com) (DMS), with its own settings app.
+For macOS and for Linux on Wayland, there on its own or as a plugin for [DankMaterialShell](https://danklinux.com) (DMS). With its own settings app.
 
 Coded by [Claude](https://claude.com/claude-code), with [seb-06](https://github.com/seb-06) supervising.
 
@@ -27,9 +27,24 @@ On the Turntable page the music can be told to wait for the needle. It then stop
 
 ## Install
 
-There are two ways, with the same room and the same settings.
+The room and the settings are the same everywhere. On Linux there are two ways, the AppImage and the DMS plugin.
 
-### AppImage
+### macOS
+
+For Macs with an Apple chip, tested on macOS 26 Tahoe. With [Homebrew](https://brew.sh):
+
+```sh
+brew install seb-06/tap/musicroom
+musicroom
+```
+
+The first command builds Music Room on your Mac. The second opens the settings. Press **Turn it on** there, and switch on **Start when you log in** on the Behaviour page. For the weather outside, enter your town on the Room page.
+
+The room lies behind the desktop icons on every Space. What plays comes from [media-control](https://github.com/ungive/media-control), so everything that shows up as playing in the Control Centre works, Music, Spotify and browsers for example. Desktop icons that lie on the record, the controls or the pet cannot be clicked while the room is there.
+
+To update, run `brew upgrade musicroom`, then `musicroom stop` and `musicroom start`. To remove it, switch off the start at login, then run `musicroom stop` and `brew uninstall musicroom`.
+
+### AppImage for Linux
 
 For Wayland desktops that let programs draw the wallpaper. Tested on Hyprland. KDE Plasma, Sway and niri should work too, GNOME does not. Nothing else has to be installed.
 
@@ -44,7 +59,7 @@ The settings open. Press **Turn it on** there, and switch on **Start when you lo
 
 To update, replace the file. To remove it, switch off the start at login and delete the file. All commands below work with the file in place of `musicroom`.
 
-### DMS plugin
+### DMS plugin for Linux
 
 For [DankMaterialShell](https://danklinux.com) 2. The desktop then takes its colours from the cover as well, and more lyrics sources are compared. Needs Lua 5.4, curl, and Python 3 for the rain radar.
 
@@ -130,7 +145,7 @@ Titles, covers and lyrics come from websites and databases anybody can write to.
 
 ## Power
 
-While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. The frame rate is on the Behaviour page. Drawn covers are painted once per album and cost nothing after that.
+While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. On macOS it rests while windows cover all of it. The frame rate is on the Behaviour page. Drawn covers are painted once per album and cost nothing after that.
 
 With the hyprglass plugin and `hg.layer("*")`, exclude the full-screen layers. Glass behind them is never visible but costs more than the room itself:
 
@@ -160,7 +175,7 @@ hg.layer("quickshell", { exclude = true })
 | `core/` | settings, remembered covers, moods, videos, lamps, weather, rain radar, lyrics timing |
 | `config/` | the list of settings and the tool that edits the Lua file |
 | `app/`, `shell.qml` | the settings app |
-| `native/` | the program inside the AppImage. It offers the parts of Quickshell the room uses under the same names, so all other files are shared |
+| `native/` | the program for macOS and inside the AppImage, with the Homebrew recipe in `mac/`. It offers the parts of Quickshell the room uses under the same names, so all other files are shared |
 | `tools/` | paints the artwork, and `package.sh` packs a release |
 | `tests/` | tests |
 
@@ -182,6 +197,8 @@ The AppImage is built in a container, so only podman or docker is needed:
 native/appimage.sh
 ```
 
+GitHub builds the macOS edition after every change, tries it on a Mac and keeps pictures of it, see `.github/workflows/macos.yml`. On a Mac, `native/mac/try.sh PROGRAM FOLDER` does the same.
+
 Tests:
 
 ```sh
@@ -201,7 +218,7 @@ The last two give strange files and orders to the scripts, or to the built-in ve
 
 ## Later
 
-- Editions for macOS and Windows. They will be built from source on your own computer.
+- An edition for Windows, built from source on your own computer.
 
 ## Licence
 

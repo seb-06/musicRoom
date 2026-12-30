@@ -11,6 +11,7 @@ echo 'return { behaviour = { linger = 600, videos = true }, room = { place = "Be
 bad=0
 status() { "$program" status 2>&1; }
 want() { if status | grep -q "$2"; then echo "ok   $1"; else echo "BAD  $1: $(status | cut -c1-300)"; bad=1; fi; }
+busy() { ps -o time= -p "$room" | awk -F'[:.]' '{ print ($1 * 60 + $2) * 100 + $3 }'; }
 picture() { screencapture -x "$seen/$1.png" || echo "no picture of $1"; }
 
 "$program" run > "$seen/room.log" 2>&1 & room=$!
@@ -45,19 +46,21 @@ picture 3-video
 kill -0 "$room" 2>/dev/null || { echo "BAD  the room ended too early"; bad=1; }
 "$seen/bin/stand" cover & cover=$!
 sleep 4
-want "stands still behind a window" '"suspended":true'
-echo "processor time in 5 s behind a window:"; ps -o time= -p "$room"; sleep 5; ps -o time= -p "$room"
+before=$(busy); sleep 5; behind=$(($(busy) - before))
 kill "$cover"; sleep 3
-want "goes on afterwards" '"suspended":false'
+before=$(busy); sleep 5; visible=$(($(busy) - before))
+echo "processor time in 5 s: visible $visible, behind a window $behind (hundredths of a second)"
+[ $((behind * 3)) -lt "$visible" ] && echo "ok   rests behind a window" || { echo "BAD  works behind a window"; bad=1; }
 "$program" stop; sleep 2
 if kill -0 "$room" 2>/dev/null; then echo "BAD  still runs"; bad=1; kill "$room"; else echo "ok   stops"; fi
 
 echo "--- with the real media-control"
-rm "$seen/bin/media-control"
+rm "$seen/bin/media-control"; hash -r
 stand="$seen/Stand.app/Contents"; mkdir -p "$stand/MacOS"; cp "$seen/bin/stand" "$stand/MacOS/stand"
 printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.musicroom.stand</string><key>CFBundleName</key><string>Stand</string><key>CFBundleExecutable</key><string>stand</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$stand/Info.plist"
 codesign -s - --force "$seen/Stand.app"
-"$program" run >> "$seen/room.log" 2>&1 & room=$!
+# as it starts at login, where Homebrew is not in the path
+env -i HOME="$HOME" TMPDIR="$TMPDIR" PATH=/usr/bin:/bin:/usr/sbin:/sbin "$program" run >> "$seen/room.log" 2>&1 & room=$!
 sleep 5
 want "waits without a player" '"showing":false'
 "$stand/MacOS/stand" player > "$seen/stand.log" & player=$!
