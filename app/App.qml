@@ -117,8 +117,9 @@ FocusScope {
                     width: parent.width
                     visible: !Hub.running
                     title: "Music Room is not running"
-                    text: "You can change everything here, but the wallpaper only appears once it runs."
-                    button: "Turn it on"
+                    readonly property bool barred: Quickshell.env("MUSICROOM_BARRED") === "yes"
+                    text: barred ? "This desktop does not let programs draw the wallpaper. GNOME is one of them. It works on Hyprland, KDE Plasma, Sway and niri." : "You can change everything here, but the wallpaper only appears once it runs."
+                    button: barred ? "" : "Turn it on"
                     onAct: Hub.enable()
                 }
                 Notice {

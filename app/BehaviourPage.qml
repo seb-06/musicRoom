@@ -28,6 +28,12 @@ Page {
 
     Group {
         title: "Coming and going"
+        Toggle {
+            visible: Hub.login !== "" && Hub.alone
+            label: "Start when you log in"
+            on: Hub.login === "on"
+            onFlipped: to => Hub.atLogin(to)
+        }
         Slide {
             path: "behaviour.linger"
             label: "After you pause, the room stays"

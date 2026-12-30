@@ -27,36 +27,46 @@ On the Turntable page the music can be told to wait for the needle. It then stop
 
 ## Install
 
-It runs in two ways, with the same room and the same settings:
+There are two ways, with the same room and the same settings.
 
-- **On its own**, on Wayland desktops that let programs draw the wallpaper. Tested on Hyprland. Sway, niri and KDE Plasma should work too, GNOME does not. Needs [Quickshell](https://quickshell.org), Lua 5.4, curl, and Python 3 for the weather.
-- **As a plugin** for [DankMaterialShell](https://danklinux.com) 2. The desktop then takes its colours from the cover as well, and more lyrics sources are compared.
+### AppImage
 
-Download `music-room-1.1.0.tar.gz` from the [releases](https://github.com/seb-06/musicRoom/releases), then:
+For Wayland desktops that let programs draw the wallpaper. Tested on Hyprland. KDE Plasma, Sway and niri should work too, GNOME does not. Nothing else has to be installed.
+
+Download [MusicRoom-x86_64.AppImage](https://github.com/seb-06/musicRoom/releases/latest/download/MusicRoom-x86_64.AppImage), then:
 
 ```sh
-tar xf music-room-1.1.0.tar.gz
-music-room-1.1.0/install.sh
+chmod +x MusicRoom-x86_64.AppImage
+./MusicRoom-x86_64.AppImage
 ```
 
-The installer looks whether DMS is there. With DMS, finish with:
+The settings open. Press **Turn it on** there, and switch on **Start when you log in** on the Behaviour page. Hyprland, Sway and niri may need `MusicRoom-x86_64.AppImage start` in their own config for that. For the weather outside, enter your town on the Room page.
+
+To update, replace the file. To remove it, switch off the start at login and delete the file. All commands below work with the file in place of `musicroom`.
+
+### DMS plugin
+
+For [DankMaterialShell](https://danklinux.com) 2. The desktop then takes its colours from the cover as well, and more lyrics sources are compared. Needs Lua 5.4, curl, and Python 3 for the rain radar.
+
+Download `music-room-1.2.0.tar.gz` from the [releases](https://github.com/seb-06/musicRoom/releases), then:
+
+```sh
+tar xf music-room-1.2.0.tar.gz
+music-room-1.2.0/install.sh
+```
+
+Then restart DMS and switch it on:
 
 ```sh
 systemctl --user restart dms.service
 dms ipc call plugins enable musicRoom
 ```
 
-Without it, or after `install.sh alone`:
-
-```sh
-musicroom start
-```
-
-From then on it starts at login. Hyprland, Sway and niri may need that command in their own config. For the weather outside, enter your town on the Room page.
-
 It is copied to `~/.local/share/musicroom`, so the download can be deleted afterwards. A newer version is installed the same way and keeps your settings. To remove it, run `~/.local/share/musicroom/install.sh uninstall`.
 
 In a git checkout `install.sh` only creates links, so that folder has to stay where it is.
+
+With [Quickshell](https://quickshell.org) the same download also runs without DMS and without the AppImage: `install.sh alone`, then `musicroom start`.
 
 ## Settings
 
@@ -108,7 +118,7 @@ This is off until you switch it on. It needs [openhue](https://www.openhue.io/cl
 
 Forecasts often miss light rain. Music Room therefore corrects the usual forecast with what the German rain radar measures right now. On its own it always does that. With DMS it is an extra weather source: in the DMS settings under Weather, switch on **Rain radar (Germany)** and move it to the top. The weather widget then uses it too. Outside Germany it is a plain forecast.
 
-It needs Python 3. The forecast comes from [Open-Meteo](https://open-meteo.com), which gets your place to about a kilometre. The radar comes from [Bright Sky](https://brightsky.dev), which only gets the region, about ten kilometres.
+The forecast comes from [Open-Meteo](https://open-meteo.com), which gets your place to about a kilometre. The radar comes from [Bright Sky](https://brightsky.dev), which only gets the region, about ten kilometres.
 
 ## What goes over the network
 
@@ -146,6 +156,7 @@ hg.layer("quickshell", { exclude = true })
 | `core/` | settings, remembered covers, moods, videos, lamps, weather, rain radar, lyrics timing |
 | `config/` | the list of settings and the tool that edits the Lua file |
 | `app/`, `shell.qml` | the settings app |
+| `native/` | the program inside the AppImage. It offers the parts of Quickshell the room uses under the same names, so all other files are shared |
 | `tools/` | paints the artwork, and `package.sh` packs a release |
 | `tests/` | tests |
 
@@ -159,6 +170,12 @@ The room has a second version with the light of the desk lamp and the sphere, wh
 
 ```sh
 qsb-qt6 --glsl "300 es,330" -D LIT -o shaders/room-lit.frag.qsb shaders/room.frag
+```
+
+The AppImage is built in a container, so only podman or docker is needed:
+
+```sh
+native/appimage.sh
 ```
 
 Tests:
@@ -176,8 +193,8 @@ for t in timing mood kind hue gait lyrics; do node tests/$t.mjs; done
 
 ## Later
 
-- Editions for macOS and Windows. They need a host of their own in `hosts/` and something in place of Quickshell.
+- Editions for macOS and Windows. They will be built from source on your own computer.
 
 ## Licence
 
-[MIT](LICENSE)
+[MIT](LICENSE). The AppImage also contains Qt and a few other libraries, see [THIRD-PARTY.md](native/THIRD-PARTY.md).

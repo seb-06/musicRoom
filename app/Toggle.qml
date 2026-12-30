@@ -8,7 +8,12 @@ Item {
     property string note: ""
     property bool usable: true
     readonly property bool fixed: Hub.locked(path)
-    readonly property bool on: Hub.value(path) ?? false
+    property bool on: Hub.value(path) ?? false
+    signal flipped(bool to)
+    onFlipped: to => {
+        if (path !== "")
+            Hub.put(path, to);
+    }
 
     width: parent?.width ?? 0
     implicitHeight: Math.max(28, words.implicitHeight)
@@ -55,6 +60,6 @@ Item {
         id: press
         anchors.fill: parent
         enabled: root.usable && !root.fixed
-        onAct: Hub.put(root.path, !root.on)
+        onAct: root.flipped(!root.on)
     }
 }

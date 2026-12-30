@@ -419,8 +419,8 @@ Item {
         shape = out;
         ahead = mirrored && s.spot.z < -17;
         if (taken && !mirrored) {
-            const a = grip(arm.angle, arm.raised), p = arm.point(14.4, arm.angle, arm.raised), b = Gait.see(camera, p.x, p.y, p.z), long = Math.hypot(b.x - a[0], b.y - a[1]);
-            bite = [a[0], a[1], (b.x - a[0]) / long, (b.y - a[1]) / long];
+            const a = grip(arm.angle, arm.raised), p = arm.point(14.4, arm.angle, arm.raised), b = Gait.see(camera, p.x, p.y, p.z), reach = Math.hypot(b.x - a[0], b.y - a[1]);
+            bite = [a[0], a[1], (b.x - a[0]) / reach, (b.y - a[1]) / reach];
         } else {
             bite = [0, 0, 0, 0];
         }

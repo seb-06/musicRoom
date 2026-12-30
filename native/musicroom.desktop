@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=Music Room
+Comment=Your wallpaper becomes a listening room while music plays
+Exec=musicroom
+Icon=musicroom
+Categories=AudioVideo;Audio;Settings;
+StartupWMClass=musicroom

@@ -118,7 +118,21 @@ Singleton {
     property var news: ({})
     property bool running: true
     readonly property string tool: decodeURIComponent(Qt.resolvedUrl("../bin/musicroom").toString().replace("file://", ""))
-    readonly property bool alone: news.host === "alone"
+    readonly property bool alone: (news.host ?? (login === "" ? "" : "alone")) === "alone"
+    // "on" or "off", only the program that brings everything along knows this
+    property string login: ""
+    function atLogin(on) {
+        entry.command = [tool, "autostart", on ? "on" : "off"];
+        entry.running = true;
+    }
+    Process {
+        id: entry
+        command: [root.tool, "autostart", "status"]
+        running: true
+        stdout: StdioCollector {
+            onStreamFinished: root.login = text.trim()
+        }
+    }
     Process {
         id: knock
         command: [root.tool, "status"]
