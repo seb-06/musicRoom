@@ -79,7 +79,8 @@ frames() { # BATTERY : drawn in 8 s, with the same part of the same song
 }
 frames 0; mains=$drawn; echo "on mains: $drawn frames in 8 s, processor time $used"
 frames 1; echo "on battery: $drawn frames in 8 s, processor time $used"
-[ "$drawn" -gt 40 ] && [ $((drawn * 2)) -lt "$mains" ] && echo "ok   draws less on battery" || { echo "BAD  draws as much on battery"; bad=1; }
+# 12 a second and a few more while the lyrics glide, a virtual Mac hardly manages 20 on mains
+[ "$drawn" -gt 40 ] && [ "$drawn" -lt 125 ] && [ "$drawn" -lt "$mains" ] && echo "ok   draws less on battery" || { echo "BAD  draws as much on battery"; bad=1; }
 
 echo "--- with the real media-control"
 rm "$seen/bin/media-control"; hash -r
