@@ -527,10 +527,16 @@ local function fail(message)
     os.exit(1)
 end
 
-local function write(path, source)
+local function follow(path)
+    if canonical then return canonical(path) end
     local pipe = io.popen('readlink -m -- ' .. shell(path))
     local real = pipe:read('a'):gsub('\n$', '')
     pipe:close()
+    return real
+end
+
+local function write(path, source)
+    local real = follow(path)
     if real == '' then fail('cannot resolve ' .. path) end
     local temp = ('%s.%d'):format(real, math.random(1 << 40))
     if not read(real) then

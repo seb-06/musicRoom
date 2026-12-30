@@ -1,4 +1,5 @@
 // what the plugin does with shell scripts, Python and Lua, with the same commands and answers
+#include "shell.h"
 #include <QCoreApplication>
 #include <QCryptographicHash>
 #include <QDateTime>
@@ -24,7 +25,7 @@
 #include <optional>
 #include <lua.hpp>
 
-static QString cache() {
+QString cache() {
     const QString set = qEnvironmentVariable("XDG_CACHE_HOME");
     return (set.isEmpty() ? QDir::homePath() + "/.cache" : set) + "/musicroom";
 }
@@ -334,6 +335,16 @@ static int hue(const QStringList &given) {
 
 // settings.lua ------------------------------------------------------------
 
+// where a file really is or would be, links included
+static QString canonical(const QString &path, int deep = 0) {
+    const QFileInfo info(path);
+    if (info.exists() || info.isRoot() || deep > 60)
+        return info.canonicalFilePath();
+    if (info.isSymLink())
+        return canonical(info.symLinkTarget(), deep + 1);
+    return QDir(canonical(info.absolutePath(), deep + 1)).filePath(info.fileName());
+}
+
 static int lua(const QStringList &given) {
     // Qt takes over the locale, and with some of those a half becomes 0,5
     setlocale(LC_NUMERIC, "C");
@@ -346,6 +357,10 @@ static int lua(const QStringList &given) {
         lua_rawseti(state, -2, i);
     }
     lua_setglobal(state, "arg");
+    lua_register(state, "canonical", [](lua_State *state) {
+        lua_pushstring(state, QFile::encodeName(canonical(QFile::decodeName(luaL_checkstring(state, 1)))).constData());
+        return 1;
+    });
     const bool good = luaL_dofile(state, QFile::encodeName(given.value(0)).constData()) == LUA_OK;
     if (!good)
         complain(QString::fromUtf8(lua_tostring(state, -1)));

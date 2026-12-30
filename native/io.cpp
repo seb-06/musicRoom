@@ -163,7 +163,7 @@ IpcHandler::IpcHandler(QObject *parent) : QObject(parent) { s_all << this; }
 IpcHandler::~IpcHandler() { s_all.removeOne(this); }
 
 static QString address(const QString &name) {
-    return QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation) + "/musicroom-" + name + ".sock";
+    return qEnvironmentVariable("XDG_RUNTIME_DIR", QStandardPaths::writableLocation(QStandardPaths::RuntimeLocation)) + "/musicroom-" + name + ".sock";
 }
 
 QString IpcHandler::answer(const QStringList &call) {

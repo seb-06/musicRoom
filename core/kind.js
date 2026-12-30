@@ -1,6 +1,6 @@
 .pragma library
 
-const WATCHED = /firefox|librewolf|waterfox|floorp|zen|chrom|brave|vivaldi|opera|edge|mpv|vlc|celluloid|haruna|smplayer|totem|showtime|clapper|kodi|jellyfin|plex|stremio|freetube/;
+const WATCHED = /firefox|librewolf|waterfox|floorp|zen|chrom|brave|vivaldi|opera|edge|mpv|vlc|celluloid|haruna|smplayer|totem|showtime|clapper|kodi|jellyfin|plex|stremio|freetube|safari|iina|quicktime|apple\.tv|thebrowser|orion/;
 const SHORT = 60;
 
 // music, video, clip (a video too short to bother) or nothing

@@ -1,8 +1,10 @@
 #pragma once
 #include "windows.h"
-#include <QDBusContext>
-#include <QDBusMessage>
 #include <QElapsedTimer>
+#include <functional>
+#ifdef MEDIACONTROL
+#include <QProcess>
+#endif
 
 namespace MprisPlaybackState { Q_NAMESPACE enum Enum { Stopped, Playing, Paused }; Q_ENUM_NS(Enum) }
 
@@ -52,21 +54,30 @@ public:
     Q_INVOKABLE void next() { call("Next"); }
     Q_INVOKABLE void previous() { call("Previous"); }
     void load(const std::function<void()> &ready = {});
+#ifdef MEDIACONTROL
+    void hear(const QVariantMap &now, const QString &art);
+#endif
 signals:
     void changed();
     void metadataChanged();
     void stateChanged();
     void positionChanged();
+#ifndef MEDIACONTROL
 private slots:
     void onProperties(const QString &interface, const QVariantMap &values, const QStringList &gone);
     void onSeeked(qlonglong at);
+#endif
 private:
+    void jump(qint64 at);
     void call(const QString &method, const QVariantList &given = {});
     void take(const QVariantMap &values);
     void askPosition();
     void anchor(qint64 at);
     QString m_name;
     QVariantMap m_app, m_values, m_meta;
+#ifdef MEDIACONTROL
+    QVariantMap m_heard;
+#endif
     qint64 m_at = 0;
     QElapsedTimer m_since;
 };
@@ -77,9 +88,18 @@ class Mpris : public QObject {
 public:
     explicit Mpris(QObject *parent = nullptr);
     ObjectList *players() { return &m_list; }
+#ifndef MEDIACONTROL
 private slots:
     void onOwner(const QString &name, const QString &old, const QString &now);
+#endif
 private:
+#ifdef MEDIACONTROL
+    void listen();
+    void hear(const QByteArray &line);
+    QProcess m_stream;
+    QVariantMap m_now;
+    QString m_art;
+#endif
     void add(const QString &name);
     void drop(const QString &name);
     ObjectList m_list;

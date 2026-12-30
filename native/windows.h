@@ -3,7 +3,6 @@
 #include <QLocalSocket>
 #include <QQmlListProperty>
 #include <QQuickWindow>
-#include <QRegion>
 #include <QTimer>
 #include <qqml.h>
 
@@ -22,7 +21,7 @@ class Region : public QObject {
 public:
     using QObject::QObject;
     QQmlListProperty<Region> regions();
-    QRegion all() const;
+    QList<QRect> rects() const;
 signals:
     void changed();
 private:
@@ -131,6 +130,7 @@ public:
     ObjectList *toplevels() { return &m_list; }
     void add(void *handle);
     void drop(Toplevel *one);
+    void cover(QScreen *screen, bool covered);
 private:
     ObjectList m_list;
 };
@@ -157,3 +157,5 @@ private:
     QTimer m_soon;
     QHash<QString, HyprMonitor *> m_monitors;
 };
+
+bool canLieBehind();

@@ -14,6 +14,8 @@
 
 QString self();
 QStringList translated(const QStringList &command);
+QString cache();
+QString appName(const QString &bundle);
 
 class Bag : public QObject {
     Q_OBJECT

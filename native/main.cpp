@@ -2,6 +2,9 @@
 #include "mpris.h"
 #include "shell.h"
 #include "windows.h"
+#ifdef Q_OS_MACOS
+#include "mac/mac.h"
+#endif
 #include <QDir>
 #include <QFontDatabase>
 #include <QGuiApplication>
@@ -13,7 +16,6 @@
 #include <cstdio>
 
 int tool(const QStringList &given);
-bool canLieBehind();
 
 static const char *HELP = R"(musicroom [room|desk|covers|turntable|text|colour|behaviour]   the settings
 musicroom run                                                  the room, until it is closed
@@ -28,11 +30,19 @@ static int fail(const char *why) {
 
 static QString share() {
     const QString set = qEnvironmentVariable("MUSICROOM_SHARE");
-    return set.isEmpty() ? QDir::cleanPath(QCoreApplication::applicationDirPath() + "/../share/musicroom") : set;
+#ifdef Q_OS_MACOS
+    const QString usual = "/../Resources/share";
+#else
+    const QString usual = "/../share/musicroom";
+#endif
+    return set.isEmpty() ? QDir::cleanPath(QCoreApplication::applicationDirPath() + usual) : set;
 }
 
 // somebody may run the plugin in DankMaterialShell instead
 static bool dms(const QStringList &call, QString *answer) {
+#ifdef Q_OS_MACOS
+    return false;
+#endif
     const QString cli = QStandardPaths::findExecutable("dms");
     if (cli.isEmpty())
         return false;
@@ -59,16 +69,47 @@ static bool ownRuns() {
     return IpcHandler::ask("room", {"musicRoom", "status"});
 }
 
+#ifdef Q_OS_MACOS
+static QString startFile() {
+    return QDir::homePath() + "/Library/LaunchAgents/io.github.seb-06.musicroom.plist";
+}
+
+static QByteArray startText() {
+    return R"(<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0">
+<dict>
+    <key>Label</key>
+    <string>io.github.seb-06.musicroom</string>
+    <key>ProgramArguments</key>
+    <array>
+        <string>)" + self().toHtmlEscaped().toUtf8() + R"(</string>
+        <string>run</string>
+    </array>
+    <key>RunAtLoad</key>
+    <true/>
+    <key>ProcessType</key>
+    <string>Interactive</string>
+</dict>
+</plist>
+)";
+}
+#else
 static QString startFile() {
     return QStandardPaths::writableLocation(QStandardPaths::GenericConfigLocation) + "/autostart/musicroom.desktop";
 }
+
+static QByteArray startText() {
+    const QString program = QString(self()).replace('\\', "\\\\\\\\").replace('"', "\\\\\"").replace('`', "\\\\`").replace('$', "\\\\$").replace('%', "%%");
+    return "[Desktop Entry]\nType=Application\nName=Music Room\nExec=\"" + program.toUtf8() + "\" start\nIcon=musicroom\nNoDisplay=true\n";
+}
+#endif
 
 static int autostart(const QString &how, bool quiet = false) {
     if (how == "on") {
         QDir().mkpath(QFileInfo(startFile()).path());
         QSaveFile file(startFile());
-        const QString program = QString(self()).replace('\\', "\\\\\\\\").replace('"', "\\\\\"").replace('`', "\\\\`").replace('$', "\\\\$").replace('%', "%%");
-        const QByteArray text = "[Desktop Entry]\nType=Application\nName=Music Room\nExec=\"" + program.toUtf8() + "\" start\nIcon=musicroom\nNoDisplay=true\n";
+        const QByteArray text = startText();
         if (!file.open(QIODevice::WriteOnly) || file.write(text) != text.size() || !file.commit())
             return fail("could not write the autostart file");
     } else if (how == "off") {
@@ -150,6 +191,13 @@ static void teach() {
 
 int main(int argc, char **argv) {
     static const QStringList pages{"room", "desk", "covers", "turntable", "text", "colour", "behaviour"}, commands{"start", "stop", "toggle", "play", "fetch", "status", "autostart"};
+#ifdef Q_OS_MACOS
+    if (qEnvironmentVariableIsEmpty("XDG_RUNTIME_DIR")) {
+        const QString folder = QDir::homePath() + "/Library/Caches/musicroom";
+        QDir().mkpath(folder);
+        qputenv("XDG_RUNTIME_DIR", folder.toLocal8Bit());
+    }
+#endif
     const QString what = argc > 1 ? QString::fromLocal8Bit(argv[1]) : QString();
     if (what == "--tool" || commands.contains(what)) {
         QCoreApplication app(argc, argv);
@@ -163,6 +211,14 @@ int main(int argc, char **argv) {
         return asked ? 0 : 2;
     }
 
+#ifdef Q_OS_MACOS
+    QGuiApplication app(argc, argv);
+    QQmlApplicationEngine engine;
+    if (room)
+        hideFromDock([] { QProcess::startDetached(self(), {}); });
+    else
+        showInDock();
+#else
     if (qEnvironmentVariableIsEmpty("WAYLAND_DISPLAY") && qEnvironmentVariableIsEmpty("WAYLAND_SOCKET"))
         return fail("Music Room needs a Wayland session, this one is X11 or has no screen");
 
@@ -181,6 +237,7 @@ int main(int argc, char **argv) {
     qunsetenv("QT_QPA_PLATFORM");
     for (auto one = before.cbegin(); one != before.cend(); ++one)
         qputenv(one.key(), one.value());
+#endif
     app.setApplicationName("musicroom");
     app.setApplicationDisplayName("Music Room");
     app.setDesktopFileName(room ? "musicroom-room" : "musicroom");

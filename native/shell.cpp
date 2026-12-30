@@ -7,19 +7,34 @@
 #include <QJSValue>
 #include <QQmlContext>
 #include <QQmlEngine>
+#include <QRegularExpression>
 #include <QThreadPool>
 #include <algorithm>
 #include <array>
 
 // inside an AppImage the program lives in a place that goes away with it
 QString self() {
+#ifdef Q_OS_MACOS
+    // Homebrew keeps every version in a folder of its own, this one always leads to the newest
+    static const QRegularExpression version("/Cellar/([^/]+)/[^/]+/");
+    return QCoreApplication::applicationFilePath().replace(version, "/opt/\\1/");
+#else
     const QString image = qEnvironmentVariable("APPIMAGE");
     return image.isEmpty() ? QCoreApplication::applicationFilePath() : image;
+#endif
+}
+
+static QString helper() {
+#ifdef Q_OS_MACOS
+    return self();
+#else
+    return QCoreApplication::applicationFilePath();
+#endif
 }
 
 // the scripts of the plugin are built into this program
 QStringList translated(const QStringList &command) {
-    const QString me = QCoreApplication::applicationFilePath(), name = QFileInfo(command.value(0)).fileName();
+    const QString me = helper(), name = QFileInfo(command.value(0)).fileName();
     if (name == "covers.sh")
         return QStringList{me, "--tool", "covers"} + command.mid(1);
     if (name == "hue.sh")
@@ -62,11 +77,18 @@ QVariant Shell::env(const QString &name) const {
 
 void Shell::execDetached(const QStringList &command) const {
     if (command.value(0) == "xdg-open") {
+#ifdef Q_OS_MACOS
+        // hardly anything there is registered for Lua files
+        if (command.value(1).startsWith('/')) {
+            QProcess::startDetached("/usr/bin/open", {"-t", command[1]});
+            return;
+        }
+#endif
         QDesktopServices::openUrl(QUrl::fromUserInput(command.value(1), QString(), QUrl::AssumeLocalFile));
         return;
     }
     QStringList all = translated(command);
-    if (all.value(0) == QCoreApplication::applicationFilePath())
+    if (all.value(0) == helper())
         all[0] = self();
     if (!all.isEmpty())
         QProcess::startDetached(all.takeFirst(), all);
