@@ -29,7 +29,7 @@ read -r x y < <(awk '/^record/ { print $2, $3 }' "$seen/windows.txt")
 swift "$here/click.swift" "${x:-0}" "${y:-0}"; sleep 2
 grep -q '^pause\|^toggle' "$MC/calls" && echo "ok   a click on the record pauses" || echo "note a click did nothing, macOS may not allow pretend clicks here"
 "$program" play; sleep 2
-"$program" run; [ $? = 1 ] && echo "ok   refuses a second one" || { echo "BAD  second one"; bad=1; }
+"$program" run; [ $? = 1 ] && kill -0 "$room" && echo "ok   refuses a second one" || { echo "BAD  second one"; bad=1; }
 "$program" autostart on; plutil -lint "$HOME/Library/LaunchAgents/"*.plist || bad=1; "$program" autostart off
 "$program" --tool lua "$(dirname "$program")/../Resources/share/config/settings.lua" set "$HOME/.config/musicroom/settings.lua" text.depth=0.25 | cut -c1-80
 grep -q 'depth = 0.25' "$HOME/.config/musicroom/settings.lua" && echo "ok   saves settings" || { echo "BAD  saves settings"; bad=1; }
@@ -41,6 +41,7 @@ media-control set '{"fresh":1,"bundleIdentifier":"com.apple.WebKit.GPU","parentA
 sleep 8
 want "television for videos" '"kind":"video"'
 picture 3-video
+kill -0 "$room" 2>/dev/null || { echo "BAD  the room ended too early"; bad=1; }
 "$program" stop; sleep 2
 if kill -0 "$room" 2>/dev/null; then echo "BAD  still runs"; bad=1; kill "$room"; else echo "ok   stops"; fi
 echo "--- room"; cat "$seen/room.log"; echo "--- settings"; cat "$seen/app.log"

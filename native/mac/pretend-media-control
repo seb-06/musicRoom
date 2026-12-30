@@ -1,4 +1,4 @@
-!/usr/bin/env python3
+#!/usr/bin/env python3
 # stands in for media-control in try.sh: the state is in $MC/state.json and the stream follows it
 import sys,json,os,time,base64
 D=os.environ['MC']; S=D+'/state.json'; a=sys.argv[1:]

@@ -124,6 +124,10 @@ The forecast comes from [Open-Meteo](https://open-meteo.com), which gets your pl
 
 On its own, Music Room asks [LRCLIB](https://lrclib.net) for lyrics with the title, artist, album and length of the song, downloads the cover when the player only gives a link, and sends your town to Open-Meteo if you entered one. Switching off lyrics or leaving the town empty stops that. With DMS, lyrics and covers go through DMS.
 
+## Data from strangers
+
+Titles, covers and lyrics come from websites and databases anybody can write to. Texts are shown as plain text and have a limit, only real pictures up to 50 MB become covers, and nothing of it is ever run as a command. Everything from the network comes encrypted, except covers for which the player itself names an unencrypted address. If you find a hole, please report it under [Security](https://github.com/seb-06/musicRoom/security).
+
 ## Power
 
 While the room is visible it is redrawn 30 times a second, and Hyprland redraws everything blurred on top of it each time. Behind a tiled window it turns into a still picture that only changes with the song. The frame rate is on the Behaviour page. Drawn covers are painted once per album and cost nothing after that.
@@ -184,7 +188,11 @@ Tests:
 lua tests/settings.lua
 python3 tests/radar.py
 for t in timing mood kind hue gait lyrics; do node tests/$t.mjs; done
+tests/covers.sh
+tests/lamps.sh
 ```
+
+The last two give strange files and orders to the scripts, or to the built-in version when a program is named after them.
 
 ## Planned for 2.0
 

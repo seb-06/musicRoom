@@ -24,6 +24,8 @@ private:
     QString m_text;
 };
 
+// on macOS this word is a macro, and the property would get another name
+#undef stdout
 class Process : public QObject, public QQmlParserStatus {
     Q_OBJECT
     Q_INTERFACES(QQmlParserStatus)
@@ -50,6 +52,9 @@ private:
     QProcess *m_process = nullptr;
     bool m_ready = false, m_wanted = false;
 };
+#ifdef __APPLE__
+#define stdout __stdoutp
+#endif
 
 class FileView : public QObject, public QQmlParserStatus {
     Q_OBJECT

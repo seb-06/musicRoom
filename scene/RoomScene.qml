@@ -77,7 +77,7 @@ Item {
 
     readonly property real unit: Math.max(width / 1920, height / 1080)
     readonly property real density: Screen.devicePixelRatio
-    readonly property var palette: Palette.build(artColors, settings.colour.strength)
+    readonly property var tints: Palette.build(artColors, settings.colour.strength)
     readonly property var lights: Palette.lights(artColors, settings.colour.strength)
     readonly property bool ready: view !== "" && pictures.ready && masks.ready && petLayer.ready && earLayer.ready && frontLayer.ready
 
@@ -339,7 +339,7 @@ Item {
     readonly property var twos: covers.twos
     readonly property int standing: settings.covers.sleeves === "none" ? 1 : 3
     function bare(tones) {
-        return "plain:" + tones.map(t => String(Palette.tone(palette, t[0], t[1]))).join(":");
+        return "plain:" + tones.map(t => String(Palette.tone(tints, t[0], t[1]))).join(":");
     }
 
     component Baked: ShaderEffectSource {
@@ -636,21 +636,21 @@ Item {
         property real flap: sleeper.tip * turn
         readonly property real turn: (root.pose?.twitch ?? 0) * Math.PI / 180
 
-        property color a0: root.palette.ambient[0]
-        property color a1: root.palette.ambient[1]
-        property color a2: root.palette.ambient[2]
-        property color a3: root.palette.ambient[3]
-        property color a4: root.palette.ambient[4]
-        property color g0: root.palette.glow[0]
-        property color g1: root.palette.glow[1]
-        property color g2: root.palette.glow[2]
-        property color g3: root.palette.glow[3]
-        property color g4: root.palette.glow[4]
-        property color w0: root.palette.wood[0]
-        property color w1: root.palette.wood[1]
-        property color w2: root.palette.wood[2]
-        property color w3: root.palette.wood[3]
-        property color w4: root.palette.wood[4]
+        property color a0: root.tints.ambient[0]
+        property color a1: root.tints.ambient[1]
+        property color a2: root.tints.ambient[2]
+        property color a3: root.tints.ambient[3]
+        property color a4: root.tints.ambient[4]
+        property color g0: root.tints.glow[0]
+        property color g1: root.tints.glow[1]
+        property color g2: root.tints.glow[2]
+        property color g3: root.tints.glow[3]
+        property color g4: root.tints.glow[4]
+        property color w0: root.tints.wood[0]
+        property color w1: root.tints.wood[1]
+        property color w2: root.tints.wood[2]
+        property color w3: root.tints.wood[3]
+        property color w4: root.tints.wood[4]
         property color l0: root.lights[0]
         property color l1: root.lights[1]
         property color l2: root.lights[2]
