@@ -6,6 +6,7 @@ mkdir -p "$2"; seen=$(cd "$2" && pwd)
 export MC=$seen/player HOME=$seen/home; mkdir -p "$MC" "$HOME/.config/musicroom" "$seen/bin"
 cp "$here/pretend-media-control" "$seen/bin/media-control"; chmod +x "$seen/bin/media-control"
 export PATH=$seen/bin:$PATH
+swiftc -O -o "$seen/bin/stand" "$here/stand.swift" || exit 1
 echo 'return { behaviour = { linger = 600, videos = true }, room = { place = "Berlin" } }' > "$HOME/.config/musicroom/settings.lua"
 bad=0
 status() { "$program" status 2>&1; }
@@ -31,7 +32,7 @@ grep -q '^pause\|^toggle' "$MC/calls" && echo "ok   a click on the record pauses
 "$program" play; sleep 2
 "$program" run; [ $? = 1 ] && kill -0 "$room" && echo "ok   refuses a second one" || { echo "BAD  second one"; bad=1; }
 "$program" autostart on; plutil -lint "$HOME/Library/LaunchAgents/"*.plist || bad=1; "$program" autostart off
-"$program" --tool lua "$(dirname "$program")/../Resources/share/config/settings.lua" set "$HOME/.config/musicroom/settings.lua" text.depth=0.25 | cut -c1-80
+"$program" --tool lua "$here/../../config/settings.lua" set "$HOME/.config/musicroom/settings.lua" text.depth=0.25 | cut -c1-80
 grep -q 'depth = 0.25' "$HOME/.config/musicroom/settings.lua" && echo "ok   saves settings" || { echo "BAD  saves settings"; bad=1; }
 ps -o %cpu,rss -p "$room"
 "$program" text > "$seen/app.log" 2>&1 & app=$!
@@ -42,8 +43,39 @@ sleep 8
 want "television for videos" '"kind":"video"'
 picture 3-video
 kill -0 "$room" 2>/dev/null || { echo "BAD  the room ended too early"; bad=1; }
+"$seen/bin/stand" cover & cover=$!
+sleep 4
+want "stands still behind a window" '"suspended":true'
+echo "processor time in 5 s behind a window:"; ps -o time= -p "$room"; sleep 5; ps -o time= -p "$room"
+kill "$cover"; sleep 3
+want "goes on afterwards" '"suspended":false'
 "$program" stop; sleep 2
 if kill -0 "$room" 2>/dev/null; then echo "BAD  still runs"; bad=1; kill "$room"; else echo "ok   stops"; fi
+
+echo "--- with the real media-control"
+rm "$seen/bin/media-control"
+stand="$seen/Stand.app/Contents"; mkdir -p "$stand/MacOS"; cp "$seen/bin/stand" "$stand/MacOS/stand"
+printf '<?xml version="1.0" encoding="UTF-8"?><plist version="1.0"><dict><key>CFBundleIdentifier</key><string>test.musicroom.stand</string><key>CFBundleName</key><string>Stand</string><key>CFBundleExecutable</key><string>stand</string><key>CFBundlePackageType</key><string>APPL</string></dict></plist>' > "$stand/Info.plist"
+codesign -s - --force "$seen/Stand.app"
+"$program" run >> "$seen/room.log" 2>&1 & room=$!
+sleep 5
+want "waits without a player" '"showing":false'
+"$stand/MacOS/stand" player > "$seen/stand.log" & player=$!
+sleep 10
+echo "media-control says: $(media-control get | cut -c1-400)"
+want "sees a real player" '"player":"Stand"'
+want "sees it playing" '"playing":true'
+want "has its cover" '"covers":2'
+picture 4-real
+"$program" play; sleep 3
+want "pauses it" '"playing":false'
+"$program" play; sleep 3
+want "goes on" '"playing":true'
+kill "$player"; sleep 4
+echo "after the player: $(status | cut -c1-120)"
+cat "$seen/stand.log"
+"$program" stop; sleep 2
+[ "$(pgrep -f "media-control stream" | wc -l)" -eq 0 ] && echo "ok   leaves nothing running" || { echo "BAD  media-control still runs"; bad=1; }
 echo "--- room"; cat "$seen/room.log"; echo "--- settings"; cat "$seen/app.log"
-rm -rf "$seen/home" "$seen/bin"
+rm -rf "$seen/home" "$seen/bin" "$seen/Stand.app"
 exit $bad

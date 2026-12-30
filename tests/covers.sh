@@ -31,7 +31,7 @@ check "data svg" no fetch "data:image/svg+xml;base64,$(base64 -w0 < "$work/x.svg
 check "file address" no fetch "file:///etc/passwd"
 check "other protocol" no fetch "ftp://127.0.0.1/x.png"
 check "nobody there" no fetch "http://127.0.0.1:9/x.png"
-left=$(find "$XDG_CACHE_HOME" -type f ! -name '*.album' | while read -r f; do cmp -s "$f" "$png" || head -c 4 "$f" | grep -qa PNG || echo "$f"; done)
+left=$(find "$XDG_CACHE_HOME" -type f ! -name '*.album' | while read -r f; do cmp -s "$f" "$png" || head -c 4 "$f" | LC_ALL=C grep -qa PNG || echo "$f"; done)
 [ -z "$left" ] || { bad=$((bad + 1)); echo "FAILED left behind: $left"; }
 [ "$(du -sm "$work/cache" | cut -f1)" -lt 20 ] || { bad=$((bad + 1)); echo "FAILED too much on disk"; }
 echo "$good passed, $bad failed"

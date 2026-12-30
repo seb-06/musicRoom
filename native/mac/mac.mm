@@ -234,5 +234,6 @@ void hideFromDock(const std::function<void()> &opened) {
 
 void showInDock() {
     [NSApp setActivationPolicy:NSApplicationActivationPolicyRegular];
+    NSApp.appearance = [NSAppearance appearanceNamed:NSAppearanceNameDarkAqua];
     [NSApp activateIgnoringOtherApps:YES];
 }
