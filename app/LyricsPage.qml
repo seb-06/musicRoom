@@ -66,6 +66,7 @@ Page {
         span: 2
         Toggle {
             path: "text.match"
+            visible: !Hub.alone
             label: "Compare the lyrics sources"
             note: "When most of them agree on a different time, the words move there"
             usable: root.words

@@ -8,9 +8,9 @@ Page {
     readonly property string sky: {
         const code = Hub.news.local?.code;
         if (code === undefined || code === null)
-            return "DMS has no weather for your place yet, so it stays mild outside";
+            return !Hub.alone ? "DMS has no weather for your place yet, so it stays mild outside" : (Hub.value("room.place") ?? "") === "" ? "Enter your town for the weather outside" : "No weather for this place yet, so it stays mild outside";
         const word = code <= 1 ? "clear" : code === 2 ? "a few clouds" : code === 3 ? "overcast" : code <= 48 ? "fog" : code <= 57 ? "drizzle" : code <= 67 || (code >= 80 && code <= 82) ? "rain" : code <= 86 ? "snow" : "a thunderstorm";
-        return "Where you are: " + word;
+        return (Hub.news.local?.place || "Where you are") + ": " + word;
     }
 
     section: "room"
@@ -87,6 +87,21 @@ Page {
                         value: o[0],
                         label: o[1]
                     }))
+        }
+        Field {
+            id: town
+            width: Math.min(parent.width, 320)
+            visible: Hub.alone
+            enabled: !Hub.locked("room.place")
+            hint: "Your town, such as Berlin"
+            readonly property string saved: Hub.value("room.place") ?? ""
+            onSavedChanged: if (!busy)
+                text = saved
+            Component.onCompleted: text = saved
+            onDone: Hub.put("room.place", text.trim())
+            onAway: text = saved
+            onBusyChanged: if (!busy)
+                done()
         }
     }
     Group {

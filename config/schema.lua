@@ -25,6 +25,7 @@ return {
         pick('lamps', 'globes', 'string', 'none'),
         pick('weather', 'local', 'clear', 'cloudy', 'overcast', 'fog', 'drizzle', 'rain', 'storm', 'snow'),
         pick('time', 'local', 'day', 'dusk', 'night'),
+        text('place', '', 'your town, such as "Berlin", DMS knows it already'),
     },
     { key = 'desk',
         pick('pet', 'cat', 'dachshund', 'corgi', 'rabbit', 'hedgehog', 'none'),

@@ -1,11 +1,78 @@
 #!/bin/sh
-# musicroom [room|desk|covers|turntable|text|colour|behaviour]
-here=$(dirname -- "$(readlink -f -- "$0")")
-app="$here/../shell.qml"
-if command -v dms >/dev/null; then
+# musicroom [room|desk|covers|turntable|text|colour|behaviour]   the settings
+# musicroom run                                                  the room without DMS
+# musicroom start|stop|toggle|play|fetch|status                  either one
+here=$(cd -- "$(dirname -- "$(readlink -f -- "$0")")/.." && pwd -P)
+plugin="${XDG_CONFIG_HOME:-$HOME/.config}/dms/plugins/musicRoom"
+room="$here/alone.qml"
+
+if command -v qs >/dev/null; then
+    shell="qs"
+elif command -v quickshell >/dev/null; then
+    shell="quickshell"
+elif command -v dms >/dev/null; then
     shell="dms qs"
 else
-    shell="qs"
+    echo "Quickshell is missing, see https://quickshell.org" >&2
+    exit 1
 fi
-$shell ipc -p "$app" call app open "${1:-}" >/dev/null 2>&1 && exit
-MUSICROOM_SECTION="${1:-}" exec $shell -p "$app"
+
+# dms reports success even when there is no such target
+dms_room() {
+    command -v dms >/dev/null && dms ipc call musicRoom "$1" 2>/dev/null | grep -v -e 'Target not found' -e ' INFO '
+}
+own_room() {
+    $shell ipc -p "$room" call musicRoom "$1" 2>/dev/null
+}
+dms_runs() { dms_room status | grep -q '"showing"'; }
+own_runs() { own_room status | grep -q '"showing"'; }
+
+case "${1:-}" in
+run)
+    if dms_runs; then
+        echo "Music Room already runs in DMS" >&2
+        exit 1
+    fi
+    if own_runs; then
+        echo "Music Room is already running" >&2
+        exit 1
+    fi
+    exec $shell -p "$room"
+    ;;
+start)
+    if dms_runs || own_runs; then exit; fi
+    if [ -e "$plugin/plugin.json" ] && command -v dms >/dev/null; then
+        dms ipc call plugins enable musicRoom >/dev/null 2>&1
+        sleep 1
+        if dms_runs; then exit; fi
+    fi
+    setsid -f "$here/bin/musicroom" run >/dev/null 2>&1
+    ;;
+stop)
+    if own_runs; then
+        $shell kill -p "$room"
+    elif dms_runs; then
+        dms ipc call plugins disable musicRoom
+    fi
+    ;;
+toggle | play | fetch | status)
+    if own_runs; then
+        own_room "$1"
+    elif dms_runs; then
+        dms_room "$1"
+    else
+        echo "Music Room is not running, start it with: musicroom start" >&2
+        exit 1
+    fi
+    ;;
+"" | room | desk | covers | turntable | text | colour | behaviour)
+    app="$here/shell.qml"
+    if command -v dms >/dev/null; then shell="dms qs"; fi
+    $shell ipc -p "$app" call app open "${1:-}" >/dev/null 2>&1 && exit
+    MUSICROOM_SECTION="${1:-}" exec $shell -p "$app"
+    ;;
+*)
+    sed -n '2,4s/^# //p' "$here/bin/musicroom" >&2
+    exit 2
+    ;;
+esac

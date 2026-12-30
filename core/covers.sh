@@ -1,5 +1,5 @@
 #!/bin/sh
-# covers.sh recent KEEP | remember FILE KEEP [ALBUM] | folder DIR
+# covers.sh recent KEEP | remember FILE KEEP [ALBUM] | folder DIR | fetch URL
 store="${XDG_CACHE_HOME:-${HOME:?}/.cache}/musicroom/covers"
 
 recent() {
@@ -27,6 +27,27 @@ remember)
         rm -f -- "${store:?}/${old:?}" "${store:?}/${old:?}.album"
     done
     recent "$3"
+    ;;
+fetch)
+    # the player may delete or reuse its own file, so this one is a copy
+    now="${store%/covers}/now"
+    part="$now/$$.part"
+    mkdir -p -- "$now"
+    trap 'rm -f -- "$part"' EXIT
+    trap 'exit 1' INT TERM HUP
+    case "$2" in
+    /*) cp -- "$2" "$part" ;;
+    http://* | https://*) curl -sSfL --proto '=http,https' --max-time 20 --max-filesize 20M -A music-room/1 -o "$part" -- "$2" ;;
+    data:image/*\;base64,*) printf '%s' "${2#*,}" | base64 -d > "$part" ;;
+    *) exit 1 ;;
+    esac || exit 1
+    [ -s "$part" ] || exit 1
+    sum=$(md5sum < "$part") && sum=${sum%% *} || exit 1
+    mv -- "$part" "$now/$sum"
+    ls -t -- "$now" | grep -xE '[0-9a-f]{32}' | tail -n +9 | while IFS= read -r old; do
+        rm -f -- "${now:?}/${old:?}"
+    done
+    printf '%s\n' "$now/$sum"
     ;;
 folder)
     find -L "$2" -maxdepth 4 -type f \( -iname '*.jpg' -o -iname '*.jpeg' -o -iname '*.png' -o -iname '*.webp' -o -iname '*.avif' -o -iname '*.gif' -o -iname '*.bmp' \) -size -64M 2>/dev/null | head -n 20000 | sort

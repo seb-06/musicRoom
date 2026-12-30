@@ -66,8 +66,8 @@ Page {
         Toggle {
             path: "colour.system"
             label: "Colour the whole desktop too"
-            note: root.cover ? "While music plays, DMS makes its theme from the cover. Afterwards your own colours come back." : "Only when the colours come from the album cover"
-            usable: root.cover
+            note: Hub.alone ? "Only together with DankMaterialShell" : root.cover ? "While music plays, DMS makes its theme from the cover. Afterwards your own colours come back." : "Only when the colours come from the album cover"
+            usable: root.cover && !Hub.alone
         }
     }
     Group {

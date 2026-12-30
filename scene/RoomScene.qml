@@ -102,8 +102,8 @@ Item {
             quiet: words.busy ? 1 : 0
         })
     // once in a while the dachshund takes the arm off the record himself
-    property real whim: 1 / 14
-    property int pastime: 900000
+    property real whim: 1 / 40
+    property int pastime: 3600000
     property double strolled: 0
     property real hush: 0
     readonly property Dog dog: kennel.item?.dog ?? null

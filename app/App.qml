@@ -116,8 +116,8 @@ FocusScope {
                 Notice {
                     width: parent.width
                     visible: !Hub.running
-                    title: "Music Room is not running in DMS"
-                    text: "You can change everything here, but the wallpaper only appears once the plugin is on."
+                    title: "Music Room is not running"
+                    text: "You can change everything here, but the wallpaper only appears once it runs."
                     button: "Turn it on"
                     onAct: Hub.enable()
                 }

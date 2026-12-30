@@ -1,7 +1,8 @@
 #!/bin/sh
 # Puts the plugin, the command, the icon and a launcher entry into place.
 # A git checkout is linked, so changes show up at once. A download is copied.
-# install.sh [uninstall]
+# With DMS it becomes a plugin, without it starts by itself at login.
+# install.sh [alone|uninstall]
 set -eu
 here=$(cd -- "$(dirname -- "$0")" && pwd -P)
 config="${XDG_CONFIG_HOME:-$HOME/.config}"
@@ -11,6 +12,7 @@ home="$data/musicroom"
 plugin="$config/dms/plugins/musicRoom"
 icon="$data/icons/hicolor/scalable/apps/musicroom.svg"
 entry="$data/applications/musicroom.desktop"
+start="$config/autostart/musicroom.desktop"
 
 ours() {
     grep -qs '"id": "musicRoom"' "$1/plugin.json"
@@ -20,16 +22,22 @@ if [ "${1:-}" = uninstall ]; then
     for link in "$plugin" "$bin/musicroom" "$icon"; do
         if [ -L "$link" ]; then rm -- "$link"; fi
     done
-    rm -f -- "$entry"
+    rm -f -- "$entry" "$start"
     if [ ! -e "$home/.git" ] && ours "$home"; then rm -r -- "$home"; fi
     echo "Removed. Your settings are still in $config/musicroom, remembered covers in ${XDG_CACHE_HOME:-$HOME/.cache}/musicroom."
-    echo "Restart DMS: systemctl --user restart dms.service"
+    if command -v dms >/dev/null; then echo "Restart DMS: systemctl --user restart dms.service"; fi
     exit
 fi
 
-for need in dms lua; do
-    command -v "$need" >/dev/null || { echo "$need is missing" >&2; exit 1; }
-done
+with=dms
+if [ "${1:-}" = alone ] || ! command -v dms >/dev/null; then with=alone; fi
+
+missing() {
+    echo "$1 is missing" >&2
+    exit 1
+}
+command -v lua >/dev/null || missing "lua"
+command -v qs >/dev/null || command -v quickshell >/dev/null || [ "$with" = dms ] || missing "Quickshell (https://quickshell.org)"
 
 link() {
     mkdir -p -- "$(dirname -- "$2")"
@@ -55,7 +63,12 @@ if [ ! -e "$here/.git" ] && [ "$here" != "$home" ]; then
     echo "$home"
 fi
 
-link "$here" "$plugin"
+if [ "$with" = dms ]; then
+    link "$here" "$plugin"
+    rm -f -- "$start"
+elif [ -L "$plugin" ]; then
+    rm -- "$plugin"
+fi
 link "$here/bin/musicroom" "$bin/musicroom"
 link "$here/assets/icon.svg" "$icon"
 
@@ -74,7 +87,23 @@ Actions=toggle;
 
 [Desktop Action toggle]
 Name=Turn the room off or on until the next login
-Exec=dms ipc call musicRoom toggle
+Exec=$bin/musicroom toggle
 END
 echo "$entry"
-echo "Restart DMS, then: dms ipc call plugins enable musicRoom"
+if [ "$with" = dms ]; then
+    echo "Restart DMS, then: dms ipc call plugins enable musicRoom"
+    exit
+fi
+
+mkdir -p -- "$(dirname -- "$start")"
+cat > "$start" <<END
+[Desktop Entry]
+Type=Application
+Name=Music Room
+Exec=$bin/musicroom start
+Icon=musicroom
+NoDisplay=true
+END
+echo "$start"
+echo "Start it now with: $bin/musicroom start"
+echo "Hyprland, Sway and niri may not start it at login by themselves, then add that command to their config."

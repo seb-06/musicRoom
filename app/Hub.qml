@@ -117,14 +117,16 @@ Singleton {
     // what is playing -------------------------------------------------------
     property var news: ({})
     property bool running: true
+    readonly property string tool: decodeURIComponent(Qt.resolvedUrl("../bin/musicroom").toString().replace("file://", ""))
+    readonly property bool alone: news.host === "alone"
     Process {
         id: knock
-        command: ["dms", "ipc", "call", "musicRoom", "status"]
+        command: [root.tool, "status"]
         running: true
         onExited: code => root.running = code === 0
     }
     function enable() {
-        Quickshell.execDetached(["dms", "ipc", "call", "plugins", "enable", "musicRoom"]);
+        Quickshell.execDetached([root.tool, "start"]);
         again.start();
     }
     Timer {
