@@ -65,6 +65,22 @@ echo "processor time in 5 s: visible $visible, behind a window $behind (hundredt
 "$program" stop; sleep 2
 if kill -0 "$room" 2>/dev/null; then echo "BAD  still runs"; bad=1; kill "$room"; else echo "ok   stops"; fi
 
+echo "--- frames"
+sing='{"fresh":1,"bundleIdentifier":"com.apple.Music","title":"Clocks","artist":"Coldplay","album":"A Rush of Blood to the Head","durationMicros":307000000,"playing":true,"playbackRate":1,"elapsedTimeMicros":61000000}'
+frames() { # BATTERY : drawn in 8 s, with the same part of the same song
+    media-control set "$sing"
+    QT_LOGGING_RULES="qt.scenegraph.time.renderloop=true" MUSICROOM_BATTERY=$1 "$program" run > "$seen/frames-$1.log" 2>&1 & room=$!
+    sleep 12
+    local before now; before=$(grep -c "frame rendered" "$seen/frames-$1.log"); start=$(busy)
+    sleep 8
+    now=$(grep -c "frame rendered" "$seen/frames-$1.log"); drawn=$((now - before)); used=$(($(busy) - start))
+    "$program" stop; sleep 2
+    "$program" --tool lua "$here/../../config/settings.lua" set "$HOME/.config/musicroom/settings.lua" behaviour.enabled=true > /dev/null
+}
+frames 0; mains=$drawn; echo "on mains: $drawn frames in 8 s, processor time $used"
+frames 1; echo "on battery: $drawn frames in 8 s, processor time $used"
+[ "$drawn" -gt 40 ] && [ $((drawn * 2)) -lt "$mains" ] && echo "ok   draws less on battery" || { echo "BAD  draws as much on battery"; bad=1; }
+
 echo "--- with the real media-control"
 rm "$seen/bin/media-control"; hash -r
 stand="$seen/Stand.app/Contents"; mkdir -p "$stand/MacOS"; cp "$seen/bin/stand" "$stand/MacOS/stand"
