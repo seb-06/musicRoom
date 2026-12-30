@@ -154,3 +154,7 @@ for t in timing mood kind hue gait; do node tests/$t.mjs; done
 ## Later
 
 - Editions for macOS and Windows. The room itself can move, but there is no DMS there, so player, lyrics, weather, colours and the place behind the icons need a part of their own on each system.
+
+## Licence
+
+[MIT](LICENSE)
