@@ -29,13 +29,18 @@ On the Turntable page the music can be told to wait for the needle. It then stop
 
 Needs DMS 2, Quickshell and Lua 5.4.
 
+Download `music-room-1.0.0.tar.gz` from the [releases](https://github.com/seb-06/musicRoom/releases), then:
+
 ```sh
-./install.sh
+tar xf music-room-1.0.0.tar.gz
+music-room-1.0.0/install.sh
 systemctl --user restart dms.service
 dms ipc call plugins enable musicRoom
 ```
 
-`install.sh` only creates links, so this folder has to stay where it is.
+It is copied to `~/.local/share/musicroom`, so the download can be deleted afterwards. A newer version is installed the same way and keeps your settings. To remove it, run `~/.local/share/musicroom/install.sh uninstall`.
+
+In a git checkout `install.sh` only creates links, so that folder has to stay where it is.
 
 ## Settings
 
@@ -118,7 +123,7 @@ hg.layer("quickshell", { exclude = true })
 | `core/` | settings, remembered covers, moods, videos, lamps, weather, rain radar, lyrics timing |
 | `config/` | the list of settings and the tool that edits the Lua file |
 | `app/`, `shell.qml` | the settings app |
-| `tools/` | paints the artwork |
+| `tools/` | paints the artwork, and `package.sh` packs a release |
 | `tests/` | tests |
 
 The artwork is painted by code. The pictures in `assets/` store tone, warmth and material instead of colours, and the shader turns those into the palette of the current cover. After a change in `tools/studio`, run `python3 tools/paint.py [layer ...]` (numpy, Pillow, pycairo). After a change to a shader:
@@ -145,3 +150,7 @@ for t in timing mood kind hue gait; do node tests/$t.mjs; done
 
 - Look up genre and year online, only if you allow it. The album then decides better, and old records can look their age.
 - A second scene that continues the room on a second monitor.
+
+## Later
+
+- Editions for macOS and Windows. The room itself can move, but there is no DMS there, so player, lyrics, weather, colours and the place behind the icons need a part of their own on each system.
